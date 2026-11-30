@@ -14,7 +14,7 @@ import { useAlert } from '../context/AlertContext';
 
 const AMOUNTS = ['100', '200', '500', '1000', '2000', '5000'];
 const PROVIDERS = ['MTN', 'Airtel', 'Glo', '9mobile'];
-// Keep the purchase flow closed until a live airtime/data provider is integrated.
+// Keep wallet purchases closed until VTpass sandbox fulfilment and reconciliation pass end-to-end.
 const AIRTIME_AND_DATA_LIVE = false;
 
 // Merged in from the standalone DataScreen — a real plan catalog beats a
@@ -86,7 +86,7 @@ export default function AirtimeScreen({ navigation, route }) {
 
   const handleTopup = () => {
     if (!AIRTIME_AND_DATA_LIVE) {
-      alert('Airtime and data coming soon', 'Network top-ups will be enabled after a verified fulfilment provider is connected. Your wallet will not be charged while this service is unavailable.', null, { type: 'info' });
+      alert('Sandbox preview only', 'Airtime and data selection is available for integration testing. Wallet purchases remain disabled until provider fulfilment and reconciliation are verified.', null, { type: 'info' });
       return;
     }
     if (!phone || !amount) {
@@ -145,9 +145,9 @@ export default function AirtimeScreen({ navigation, route }) {
         <View style={[styles.availabilityCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <Ionicons name="time-outline" size={20} color={theme.primary} />
           <View style={{ flex: 1 }}>
-            <Text style={[styles.availabilityTitle, { color: theme.text }]}>Top-ups are coming soon</Text>
+            <Text style={[styles.availabilityTitle, { color: theme.text }]}>Airtime & data sandbox preview</Text>
             <Text style={[styles.availabilityText, { color: theme.textMuted }]}>
-              We are completing provider integration and fulfilment checks. No airtime or data purchase will be charged yet.
+              Explore the top-up flow preview. Payments are disabled while provider credentials and end-to-end fulfilment are being verified.
             </Text>
           </View>
         </View>
@@ -255,7 +255,7 @@ export default function AirtimeScreen({ navigation, route }) {
           </>
         )}
 
-        <GradientButton title="Coming Soon" onPress={handleTopup} disabled={!AIRTIME_AND_DATA_LIVE} style={{ marginTop: 20 }} />
+        <GradientButton title="Sandbox Preview · Payments Disabled" onPress={handleTopup} disabled={!AIRTIME_AND_DATA_LIVE} style={{ marginTop: 20 }} />
       </ScrollView>
 
       <Modal visible={contactsVisible} transparent animationType="slide" onRequestClose={() => setContactsVisible(false)}>
