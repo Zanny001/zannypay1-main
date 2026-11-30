@@ -492,6 +492,33 @@ export function WalletProvider({ children }) {
     }
   }, [syncWallet, user?.id]);
 
+  const getPendingTransferAttempt = useCallback(async () => {
+    const attempt = transferAttemptRef.current || await loadJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
+    if (!attempt || (attempt.userId && attempt.userId !== user?.id)) return null;
+    transferAttemptRef.current = attempt;
+    return attempt.reference ? { reference: attempt.reference } : null;
+  }, [user?.id]);
+
+  const verifyPendingTransfer = useCallback(async (reference) => {
+    if (!reference) return { ok: false, error: 'Missing transfer reference.' };
+    try {
+      const result = await apiGet(`/wallet/transfer-status/${encodeURIComponent(reference)}`);
+      const status = String(result?.status || 'pending').toLowerCase();
+      const terminal = ['completed', 'success', 'failed', 'reversed'].includes(status);
+      if (terminal) {
+        const attempt = transferAttemptRef.current || await loadJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
+        if (attempt?.reference === reference) {
+          transferAttemptRef.current = null;
+          await saveJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
+        }
+        await syncWallet();
+      }
+      return { ok: true, status, terminal };
+    } catch (error) {
+      return { ok: false, error: error.message || 'Transfer status could not be checked.' };
+    }
+  }, [syncWallet]);
+
   // VTpass bill services are called directly through authenticated backend
   // endpoints. Sensitive biller identifiers and transaction PINs are never
   // written to the offline retry queue.
@@ -1255,7 +1282,7 @@ export function WalletProvider({ children }) {
   const value = {
     loading, onboarded, completeOnboarding, user, isAuthenticated, token,
     signup, login, logout, loginWithBiometricToken, balance, transactions,
-    transferMoney, payBill, buyAirtime, fetchVtpassBillStatus, fetchVtpassServices, fetchVtpassVariations, verifyVtpassCustomer, purchaseVtpassBill, fetchVtpassBillTransaction, fundWallet, verifyFunding, getPendingFundingAttempt, syncWallet, recordInvoice,
+    transferMoney, getPendingTransferAttempt, verifyPendingTransfer, payBill, buyAirtime, fetchVtpassBillStatus, fetchVtpassServices, fetchVtpassVariations, verifyVtpassCustomer, purchaseVtpassBill, fetchVtpassBillTransaction, fundWallet, verifyFunding, getPendingFundingAttempt, syncWallet, recordInvoice,
     savingsGoals, createSavingsGoal, depositToSavings, withdrawFromSavings, savingsApy, lastInterestEarned,
     loan, creditLimit, requestLoan, repayLoan,
     isBalanceHidden, toggleBalanceHidden,
