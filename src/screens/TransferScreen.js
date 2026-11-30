@@ -89,6 +89,29 @@ export default function TransferScreen({ navigation, route }) {
     }, [fetchBeneficiaries, getPendingTransferAttempt])
   );
 
+  // On web, private browser storage is intentionally disabled. Recover any
+  // payout already recorded by the backend from the authenticated transaction
+  // feed instead; the server remains authoritative after reload or relogin.
+  useEffect(() => {
+    if (pendingTransfer) return;
+    const pending = (transactions || []).find((txn) => {
+      const category = String(txn.category || '').toLowerCase();
+      const status = String(txn.providerStatus || txn.status || '').toLowerCase();
+      return txn.type === 'debit' &&
+        category === 'external_bank_transfer' &&
+        ['pending', 'processing', 'otp', 'received'].includes(status) &&
+        (txn.reference || txn.idempotencyKey);
+    });
+    if (pending) {
+      setPendingTransfer({
+        reference: pending.reference || null,
+        key: pending.idempotencyKey || null,
+        message: 'A previous bank transfer is awaiting provider confirmation. Check its status before starting another transfer.',
+      });
+    }
+  }, [transactions, pendingTransfer]);
+
+
   const recentTransfers = useMemo(() => {
     const transferTxns = (transactions || []).filter(
       (t) => t.type === 'debit' &&
