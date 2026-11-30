@@ -20,7 +20,7 @@ const asArray = (value) => Array.isArray(value) ? value : [];
 export default function AirtimeScreen({ navigation, route }) {
   const { alert } = useAlert();
   const { theme } = useTheme();
-  const { balance, fetchVtpassServices, fetchVtpassVariations, purchaseVtpassBill, fetchVtpassBillTransaction } = useWallet();
+  const { balance, fetchVtpassBillStatus, fetchVtpassServices, fetchVtpassVariations, purchaseVtpassBill, fetchVtpassBillTransaction } = useWallet();
   const [activeTab, setActiveTab] = useState(route?.params?.initialTab === 'Data Bundle' ? 'Data Bundle' : 'Airtime');
   const [provider, setProvider] = useState(PROVIDERS[0].label);
   const [phone, setPhone] = useState('');
@@ -38,6 +38,18 @@ export default function AirtimeScreen({ navigation, route }) {
   const [purchaseLoading, setPurchaseLoading] = useState(false);
   const [statusLoading, setStatusLoading] = useState(false);
   const [purchaseResult, setPurchaseResult] = useState(null);
+  const [purchaseEnabled, setPurchaseEnabled] = useState(false);
+  const [purchaseGateLoading, setPurchaseGateLoading] = useState(true);
+
+  useEffect(() => {
+    let alive = true;
+    fetchVtpassBillStatus().then((result) => {
+      if (!alive) return;
+      setPurchaseEnabled(result.ok && result.enabled === true);
+      setPurchaseGateLoading(false);
+    });
+    return () => { alive = false; };
+  }, [fetchVtpassBillStatus]);
 
   const providerConfig = PROVIDERS.find((item) => item.label === provider) || PROVIDERS[0];
   const identifier = activeTab === 'Airtime' ? 'airtime' : 'data';
@@ -373,16 +385,27 @@ export default function AirtimeScreen({ navigation, route }) {
           </View>
         )}
 
-        <TouchableOpacity
-          onPress={openPurchaseConfirmation}
-          disabled={catalogueLoading || purchaseLoading || !serviceAvailable || !validPhone || !validAmount}
-          style={[styles.purchaseButton, { backgroundColor: theme.primary, opacity: catalogueLoading || purchaseLoading || !serviceAvailable || !validPhone || !validAmount ? 0.45 : 1 }]}
-          accessibilityRole="button"
-          accessibilityLabel={activeTab === 'Airtime' ? 'Continue to airtime payment' : 'Continue to data bundle payment'}>
-          {purchaseLoading ? <ActivityIndicator color="#fff" /> : <Ionicons name="lock-closed-outline" size={18} color="#fff" />}
-          <Text style={styles.purchaseButtonText}>Continue · {formatNaira(selectedAmount || 0)}</Text>
-        </TouchableOpacity>
-        <Text style={[styles.paymentFootnote, { color: theme.textMuted }]}>Your PIN is verified securely by ZannyPay. If the provider is still processing, your transaction remains pending until confirmed. Never retry a pending purchase.</Text>
+        {purchaseGateLoading ? (
+          <View style={styles.stateRow}><ActivityIndicator color={theme.primary} /><Text style={[styles.stateText, { color: theme.textMuted }]}>Checking payment availability…</Text></View>
+        ) : purchaseEnabled ? (
+          <>
+            <TouchableOpacity
+              onPress={openPurchaseConfirmation}
+              disabled={catalogueLoading || purchaseLoading || !serviceAvailable || !validPhone || !validAmount}
+              style={[styles.purchaseButton, { backgroundColor: theme.primary, opacity: catalogueLoading || purchaseLoading || !serviceAvailable || !validPhone || !validAmount ? 0.45 : 1 }]}
+              accessibilityRole="button"
+              accessibilityLabel={activeTab === 'Airtime' ? 'Continue to airtime payment' : 'Continue to data bundle payment'}>
+              {purchaseLoading ? <ActivityIndicator color="#fff" /> : <Ionicons name="lock-closed-outline" size={18} color="#fff" />}
+              <Text style={styles.purchaseButtonText}>Continue · {formatNaira(selectedAmount || 0)}</Text>
+            </TouchableOpacity>
+            <Text style={[styles.paymentFootnote, { color: theme.textMuted }]}>Your PIN is verified securely by ZannyPay. If the provider is still processing, your transaction remains pending until confirmed. Never retry a pending purchase.</Text>
+          </>
+        ) : (
+          <View style={[styles.disabledAction, { backgroundColor: theme.surfaceAlt, borderColor: theme.border }]}>
+            <Ionicons name="shield-checkmark-outline" size={18} color={theme.textMuted} />
+            <Text style={[styles.disabledActionText, { color: theme.textMuted }]}>Sandbox purchases are paused until the backend purchase and reconciliation checks are verified.</Text>
+          </View>
+        )}
 
         <Modal visible={showPinModal} transparent animationType="fade" onRequestClose={() => { if (!purchaseLoading) { setShowPinModal(false); setPin(''); } }}>
           <View style={styles.modalOverlay}>
@@ -473,4 +496,6 @@ const styles = StyleSheet.create({
   confirmButton: { minHeight: 50, borderRadius: 12, marginTop: 16, alignItems: 'center', justifyContent: 'center' },
   confirmButtonText: { color: '#fff', fontSize: 14, fontWeight: '800' },
   cancelButton: { minHeight: 42, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
+  disabledAction: { flexDirection: 'row', alignItems: 'center', gap: 9, borderWidth: 1, borderRadius: 14, padding: 14, marginTop: 16 },
+  disabledActionText: { flex: 1, fontSize: 12, lineHeight: 17, fontWeight: '600' },
 });
