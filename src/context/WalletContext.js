@@ -19,6 +19,8 @@ const STORAGE_KEYS = {
   HIDE_BALANCE: 'zannypay:hideBalance',
   LOCAL_INVOICES: 'zannypay:localInvoices',
   FUNDING_ATTEMPT: 'zannypay:fundingAttempt',
+  TRANSFER_ATTEMPT: 'zannypay:transferAttempt',
+  VTPASS_ATTEMPT: 'zannypay:vtpassAttempt',
 };
 
 const STARTING_BALANCE = 0;
@@ -61,6 +63,7 @@ export function WalletProvider({ children }) {
 
   const localInvoicesRef = useRef([]);
   const transferAttemptRef = useRef(null);
+  const vtpassAttemptRef = useRef(null);
   // Keep one idempotency key for an unchanged transfer attempt across a
   // timeout, lost response or screen remount. Clear it only after success;
   // changing recipient/amount/bank creates a distinct attempt.
@@ -377,26 +380,51 @@ export function WalletProvider({ children }) {
     if (user?.phone) await BiometricAuth.clearFor(user.phone);
     fundingAttemptRef.current = null;
     await saveJSON(STORAGE_KEYS.FUNDING_ATTEMPT, null);
+    // Keep unresolved transfer attempts across logout. The stored userId
+    // scopes the attempt; a different account clears it on the next transfer.
   }, [user]);
 
   const transferMoney = useCallback(async ({ recipientAccount, amount, pin, bank, bankCode, note, recipientName, idempotencyKey }) => {
-    try {
-      const fingerprint = JSON.stringify({
-        recipientAccount,
-        amount: parseFloat(amount),
-        bank: bank || null,
-        bankCode: bankCode || null,
-        note: note || null,
-      });
-      const activeAttempt = transferAttemptRef.current;
-      const stableKey = idempotencyKey || (
-        activeAttempt?.fingerprint === fingerprint
-          ? activeAttempt.key
-          : generateIdempotencyKey()
-      );
-      transferAttemptRef.current = { fingerprint, key: stableKey };
+    const fingerprint = JSON.stringify({
+      recipientAccount,
+      amount: parseFloat(amount),
+      bank: bank || null,
+      bankCode: bankCode || null,
+      note: note || null,
+    });
 
-      const payload = {
+    try {
+      let attempt = transferAttemptRef.current || await loadJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
+      if (attempt?.userId && attempt.userId !== user?.id) {
+        attempt = null;
+        transferAttemptRef.current = null;
+        await saveJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
+      }
+
+      // Never let a second transfer overwrite an unresolved first payout.
+      // The same attempt key survives app restarts and ambiguous responses.
+      if (attempt && attempt.fingerprint !== fingerprint) {
+        return {
+          ok: false,
+          pending: true,
+          reference: attempt.reference || null,
+          recoveryKey: attempt.key,
+          error: 'A previous transfer is still awaiting confirmation. Check or retry that exact transfer before starting another one.',
+        };
+      }
+
+      if (!attempt) {
+        attempt = {
+          fingerprint,
+          key: idempotencyKey || generateIdempotencyKey(),
+          userId: user?.id || null,
+          reference: null,
+        };
+      }
+      transferAttemptRef.current = attempt;
+      await saveJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, attempt);
+
+      const res = await apiPost('/wallet/transfer', {
         recipientAccount,
         amount: parseFloat(amount),
         pin,
@@ -404,24 +432,111 @@ export function WalletProvider({ children }) {
         bankCode,
         note,
         recipientName,
-        idempotencyKey: stableKey,
-      };
-      const res = await apiPost('/wallet/transfer', payload, { type: 'transfer', amount, account: recipientAccount });
-      if (res && res.success) {
+        idempotencyKey: attempt.key,
+      }, { type: 'transfer', amount, account: recipientAccount });
+
+      if (res?.reference) {
+        attempt = { ...attempt, reference: res.reference };
+        transferAttemptRef.current = attempt;
+        await saveJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, attempt);
+      }
+
+      if (res?.status === 'pending') {
+        await syncWallet();
+        return {
+          ok: true,
+          pending: true,
+          reference: res.reference || attempt.reference || null,
+          recoveryKey: attempt.key,
+          transactionId: res.transactionId || null,
+          message: res.message || 'Your transfer is being confirmed. Do not submit it again.',
+        };
+      }
+
+      if (res?.status === 'failed') {
         transferAttemptRef.current = null;
+        await saveJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
+        await syncWallet();
+        return { ok: false, error: res?.message || 'The bank transfer failed and the wallet funds have been returned.' };
+      }
+
+      if (res?.success) {
+        transferAttemptRef.current = null;
+        await saveJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
         const data = await syncWallet();
         const txn = data?.transactions?.find((t) => t.id === res.transactionId) || null;
         return { ok: true, txn, transactionId: res.transactionId };
       }
-      return { ok: false, error: res?.error || 'Transfer was rejected.' };
+
+      return { ok: false, error: res?.error || res?.message || 'Transfer was rejected.' };
     } catch (err) {
-      return { ok: false, error: err.message };
+      // A normal 4xx response is a definitive rejection (for example an
+      // invalid PIN, frozen account, insufficient funds, or rejected request).
+      // The backend has not left an unresolved payout in these cases.
+      // Keep ambiguous timeout/conflict/rate-limit/server failures protected.
+      const status = Number(err?.status);
+      const definitiveRejection =
+        status >= 400 &&
+        status < 500 &&
+        ![408, 409, 425, 429].includes(status);
+      if (definitiveRejection) {
+        transferAttemptRef.current = null;
+        await saveJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
+        return { ok: false, error: err.message || 'Transfer was rejected.' };
+      }
+
+      // Preserve the exact idempotency key after network/timeout errors. A
+      // retry with unchanged details will recover the original server result.
+      return {
+        ok: false,
+        uncertain: true,
+        error: err.message || 'Transfer status could not be confirmed. Retry the same transfer details; do not create a new one.',
+      };
+    }
+  }, [syncWallet, user?.id]);
+
+  const getPendingTransferAttempt = useCallback(async () => {
+    const attempt = transferAttemptRef.current || await loadJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
+    if (!attempt || (attempt.userId && attempt.userId !== user?.id)) return null;
+    transferAttemptRef.current = attempt;
+    return { reference: attempt.reference || null, key: attempt.key };
+  }, [user?.id]);
+
+  const verifyPendingTransfer = useCallback(async ({ reference, key } = {}) => {
+    if (!reference && !key) return { ok: false, error: 'Missing transfer recovery details.' };
+    try {
+      const endpoint = reference
+        ? `/wallet/transfer-status/${encodeURIComponent(reference)}`
+        : `/wallet/transfer-status/by-key/${encodeURIComponent(key)}`;
+      const result = await apiGet(endpoint);
+      const status = String(result?.status || 'pending').toLowerCase();
+      const terminal = ['completed', 'success', 'failed', 'reversed'].includes(status);
+      if (terminal) {
+        const attempt = transferAttemptRef.current || await loadJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
+        if ((reference && attempt?.reference === reference) || (!reference && attempt?.key === key)) {
+          transferAttemptRef.current = null;
+          await saveJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
+        }
+        await syncWallet();
+      }
+      return { ok: true, status, terminal };
+    } catch (error) {
+      return { ok: false, error: error.message || 'Transfer status could not be checked.' };
     }
   }, [syncWallet]);
 
   // VTpass bill services are called directly through authenticated backend
   // endpoints. Sensitive biller identifiers and transaction PINs are never
   // written to the offline retry queue.
+  const fetchVtpassBillStatus = useCallback(async () => {
+    try {
+      const res = await apiGet('/wallet/bill-payment-status');
+      return { ok: true, enabled: res?.enabled === true, environment: res?.environment || 'sandbox' };
+    } catch (err) {
+      return { ok: false, enabled: false, error: err.message };
+    }
+  }, []);
+
   const fetchVtpassServices = useCallback(async (identifier) => {
     try {
       const res = await apiGet(`/wallet/bill-services?identifier=${encodeURIComponent(identifier)}`);
@@ -454,27 +569,80 @@ export function WalletProvider({ children }) {
   }, []);
 
   const purchaseVtpassBill = useCallback(async (payload) => {
-    const idempotencyKey = payload.idempotencyKey || generateIdempotencyKey();
+    const fingerprint = JSON.stringify({
+      identifier: payload.identifier,
+      serviceID: payload.serviceID,
+      variation_code: payload.variation_code || null,
+      billersCode: String(payload.billersCode || '').trim(),
+      amount: Number(payload.amount),
+      phone: String(payload.phone || '').trim(),
+    });
+    let attempt = vtpassAttemptRef.current || await loadJSON(STORAGE_KEYS.VTPASS_ATTEMPT, null);
+    if (attempt?.userId && attempt.userId !== user?.id) attempt = null;
+
+    // Never let a different bill replace an unresolved reservation. The same
+    // idempotency key is reused after timeouts and app restarts.
+    if (attempt && attempt.fingerprint !== fingerprint) {
+      return {
+        ok: false,
+        pending: true,
+        transactionId: attempt.transactionId || null,
+        error: 'A previous bill purchase is still awaiting confirmation. Check that transaction before starting another purchase.',
+      };
+    }
+    if (!attempt) {
+      attempt = {
+        fingerprint,
+        key: payload.idempotencyKey || generateIdempotencyKey(),
+        userId: user?.id || null,
+        transactionId: null,
+      };
+    }
+    vtpassAttemptRef.current = attempt;
+    await saveJSON(STORAGE_KEYS.VTPASS_ATTEMPT, attempt);
+
     try {
       const res = await apiPost('/wallet/bill-purchase', {
         ...payload,
         amount: Number(payload.amount),
-        idempotencyKey,
+        idempotencyKey: attempt.key,
       });
       if (res && res.transactionId && res.status) {
-        if (res.status === 'completed') await syncWallet();
-        return { ok: true, data: res, idempotencyKey };
+        attempt = { ...attempt, transactionId: res.transactionId };
+        if (res.status === 'completed' || res.status === 'failed') {
+          vtpassAttemptRef.current = null;
+          await saveJSON(STORAGE_KEYS.VTPASS_ATTEMPT, null);
+        } else {
+          vtpassAttemptRef.current = attempt;
+          await saveJSON(STORAGE_KEYS.VTPASS_ATTEMPT, attempt);
+        }
+        if (res.status === 'completed' || res.status === 'failed') await syncWallet();
+        return { ok: true, data: res, idempotencyKey: attempt.key };
       }
-      return { ok: false, error: res?.message || 'The bill purchase could not be confirmed.', idempotencyKey };
+      return { ok: false, error: res?.message || 'The bill purchase could not be confirmed.', idempotencyKey: attempt.key };
     } catch (err) {
-      return { ok: false, error: err.message, idempotencyKey };
+      const status = Number(err?.status);
+      const definitiveRejection = status >= 400 && status < 500 &&
+        ![408, 409, 425, 429].includes(status);
+      if (definitiveRejection) {
+        vtpassAttemptRef.current = null;
+        await saveJSON(STORAGE_KEYS.VTPASS_ATTEMPT, null);
+      }
+      return { ok: false, error: err.message, idempotencyKey: attempt.key, uncertain: !definitiveRejection };
     }
-  }, [syncWallet]);
+  }, [syncWallet, user?.id]);
 
   const fetchVtpassBillTransaction = useCallback(async (transactionId) => {
     try {
       const res = await apiGet(`/wallet/bill-transactions/${encodeURIComponent(transactionId)}`);
-      if (res?.status === 'completed') await syncWallet();
+      if (res?.status === 'completed' || res?.status === 'failed') {
+        await syncWallet();
+        const attempt = vtpassAttemptRef.current || await loadJSON(STORAGE_KEYS.VTPASS_ATTEMPT, null);
+        if (!attempt?.transactionId || attempt.transactionId === transactionId) {
+          vtpassAttemptRef.current = null;
+          await saveJSON(STORAGE_KEYS.VTPASS_ATTEMPT, null);
+        }
+      }
       return { ok: true, data: res };
     } catch (err) {
       return { ok: false, error: err.message };
@@ -1120,7 +1288,7 @@ export function WalletProvider({ children }) {
   const value = {
     loading, onboarded, completeOnboarding, user, isAuthenticated, token,
     signup, login, logout, loginWithBiometricToken, balance, transactions,
-    transferMoney, payBill, buyAirtime, fetchVtpassServices, fetchVtpassVariations, verifyVtpassCustomer, purchaseVtpassBill, fetchVtpassBillTransaction, fundWallet, verifyFunding, getPendingFundingAttempt, syncWallet, recordInvoice,
+    transferMoney, getPendingTransferAttempt, verifyPendingTransfer, payBill, buyAirtime, fetchVtpassBillStatus, fetchVtpassServices, fetchVtpassVariations, verifyVtpassCustomer, purchaseVtpassBill, fetchVtpassBillTransaction, fundWallet, verifyFunding, getPendingFundingAttempt, syncWallet, recordInvoice,
     savingsGoals, createSavingsGoal, depositToSavings, withdrawFromSavings, savingsApy, lastInterestEarned,
     loan, creditLimit, requestLoan, repayLoan,
     isBalanceHidden, toggleBalanceHidden,
