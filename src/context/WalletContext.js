@@ -60,7 +60,7 @@ async function saveSecureJSON(key, value) {
 }
 
 async function loadTransferAttempt() {
-  const secureAttempt = await loadTransferAttempt();
+  const secureAttempt = await loadSecureJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
   if (secureAttempt) {
     await removeKey(STORAGE_KEYS.TRANSFER_ATTEMPT);
     return secureAttempt;
