@@ -77,7 +77,8 @@ export default function TransferScreen({ navigation, route }) {
       getPendingTransferAttempt().then((attempt) => {
         if (active && attempt?.reference) {
           setPendingTransfer((current) => current || {
-            reference: attempt.reference,
+            reference: attempt.reference || null,
+            key: attempt.key,
             message: 'A previous bank transfer is awaiting confirmation. Check its status before starting another transfer.',
           });
         }
@@ -298,7 +299,7 @@ export default function TransferScreen({ navigation, route }) {
     setPin('');
 
     if (res.pending) {
-      if (res.reference) setPendingTransfer({ reference: res.reference, message: res.message || 'Your bank transfer is still being confirmed.' });
+      if (res.reference || res.recoveryKey) setPendingTransfer({ reference: res.reference || null, key: res.recoveryKey || null, message: res.message || 'Your bank transfer is still being confirmed.' });
       const referenceText = res.reference ? ` Reference: ${res.reference}.` : '';
       alert(
         'Transfer Processing',
@@ -319,10 +320,10 @@ export default function TransferScreen({ navigation, route }) {
   };
 
   const handleCheckPendingTransfer = async () => {
-    if (!pendingTransfer?.reference || checkingTransfer) return;
+    if ((!pendingTransfer?.reference && !pendingTransfer?.key) || checkingTransfer) return;
     setCheckingTransfer(true);
     try {
-      const result = await verifyPendingTransfer(pendingTransfer.reference);
+      const result = await verifyPendingTransfer({ reference: pendingTransfer.reference, key: pendingTransfer.key });
       if (!result.ok) throw new Error(result.error || 'Transfer status could not be checked.');
       const status = result.status;
       if (status === 'completed' || status === 'success') {
@@ -410,7 +411,7 @@ export default function TransferScreen({ navigation, route }) {
               <Text style={[styles.pendingTransferTitle, { color: theme.text }]}>Bank transfer awaiting confirmation</Text>
             </View>
             <Text style={[styles.pendingTransferMessage, { color: theme.textMuted }]}>{pendingTransfer.message}</Text>
-            <Text style={[styles.pendingTransferReference, { color: theme.textMuted }]}>Reference: {pendingTransfer.reference}</Text>
+            <Text style={[styles.pendingTransferReference, { color: theme.textMuted }]}>Reference: {pendingTransfer.reference || 'Provider reference not yet available'}</Text>
             <TouchableOpacity
               style={[styles.pendingTransferButton, { backgroundColor: theme.primary, opacity: checkingTransfer ? 0.65 : 1 }]}
               onPress={handleCheckPendingTransfer}
