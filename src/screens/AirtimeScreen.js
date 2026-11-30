@@ -426,7 +426,6 @@ export default function AirtimeScreen({ navigation, route }) {
                 onChangeText={(value) => setPin(value.replace(/[^0-9]/g, '').slice(0, 6))}
                 autoFocus
                 editable={!purchaseLoading}
-                textContentType="oneTimeCode"
               />
               <TouchableOpacity onPress={confirmPurchase} disabled={purchaseLoading || !/^[0-9]{4,6}$/.test(pin)} style={[styles.confirmButton, { backgroundColor: theme.primary, opacity: purchaseLoading || !/^[0-9]{4,6}$/.test(pin) ? 0.5 : 1 }]}>
                 {purchaseLoading ? <ActivityIndicator color="#fff" /> : <Text style={styles.confirmButtonText}>Confirm & Pay</Text>}
