@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { AppState, Platform } from 'react-native';
+import * as SecureStore from 'expo-secure-store';
 import { saveJSON, loadJSON } from '../utils/storage';
 import { apiGet, apiPost, apiPatch, apiDelete, getSavedToken, saveToken, clearToken, generateIdempotencyKey } from '../services/apiClient';
 import { logLoginActivity } from '../utils/loginActivity';
@@ -24,6 +25,33 @@ const STORAGE_KEYS = {
 };
 
 const STARTING_BALANCE = 0;
+
+// Pending payout recovery metadata contains recipient/account details. Keep it
+// in the platform's encrypted secure storage on native devices, never in
+// AsyncStorage or browser localStorage.
+async function loadSecureJSON(key, fallback = null) {
+  if (Platform.OS === 'web') return fallback;
+  try {
+    const raw = await SecureStore.getItemAsync(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+async function saveSecureJSON(key, value) {
+  if (Platform.OS === 'web') return;
+  try {
+    if (value == null) {
+      await SecureStore.deleteItemAsync(key);
+      return;
+    }
+    await SecureStore.setItemAsync(key, JSON.stringify(value));
+  } catch {
+    // Server transaction history remains the recovery source if secure
+    // device storage is unavailable; never fall back to plaintext storage.
+  }
+}
 
 const toNumber = (value) => {
   const n = Number(value);
@@ -394,11 +422,11 @@ export function WalletProvider({ children }) {
     });
 
     try {
-      let attempt = transferAttemptRef.current || await loadJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
+      let attempt = transferAttemptRef.current || await loadSecureJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
       if (attempt?.userId && attempt.userId !== user?.id) {
         attempt = null;
         transferAttemptRef.current = null;
-        await saveJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
+        await saveSecureJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
       }
 
       // Never let a second transfer overwrite an unresolved first payout.
@@ -422,7 +450,7 @@ export function WalletProvider({ children }) {
         };
       }
       transferAttemptRef.current = attempt;
-      await saveJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, attempt);
+      await saveSecureJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, attempt);
 
       const res = await apiPost('/wallet/transfer', {
         recipientAccount,
@@ -438,7 +466,7 @@ export function WalletProvider({ children }) {
       if (res?.reference) {
         attempt = { ...attempt, reference: res.reference };
         transferAttemptRef.current = attempt;
-        await saveJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, attempt);
+        await saveSecureJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, attempt);
       }
 
       if (res?.status === 'pending') {
@@ -455,14 +483,14 @@ export function WalletProvider({ children }) {
 
       if (res?.status === 'failed') {
         transferAttemptRef.current = null;
-        await saveJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
+        await saveSecureJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
         await syncWallet();
         return { ok: false, error: res?.message || 'The bank transfer failed and the wallet funds have been returned.' };
       }
 
       if (res?.success) {
         transferAttemptRef.current = null;
-        await saveJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
+        await saveSecureJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
         const data = await syncWallet();
         const txn = data?.transactions?.find((t) => t.id === res.transactionId) || null;
         return { ok: true, txn, transactionId: res.transactionId };
@@ -481,7 +509,7 @@ export function WalletProvider({ children }) {
         ![408, 409, 425, 429].includes(status);
       if (definitiveRejection) {
         transferAttemptRef.current = null;
-        await saveJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
+        await saveSecureJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
         return { ok: false, error: err.message || 'Transfer was rejected.' };
       }
 
@@ -496,7 +524,7 @@ export function WalletProvider({ children }) {
   }, [syncWallet, user?.id]);
 
   const getPendingTransferAttempt = useCallback(async () => {
-    const attempt = transferAttemptRef.current || await loadJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
+    const attempt = transferAttemptRef.current || await loadSecureJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
     if (!attempt || (attempt.userId && attempt.userId !== user?.id)) return null;
     transferAttemptRef.current = attempt;
     return { reference: attempt.reference || null, key: attempt.key };
@@ -512,10 +540,10 @@ export function WalletProvider({ children }) {
       const status = String(result?.status || 'pending').toLowerCase();
       const terminal = ['completed', 'success', 'failed', 'reversed'].includes(status);
       if (terminal) {
-        const attempt = transferAttemptRef.current || await loadJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
+        const attempt = transferAttemptRef.current || await loadSecureJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
         if ((reference && attempt?.reference === reference) || (!reference && attempt?.key === key)) {
           transferAttemptRef.current = null;
-          await saveJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
+          await saveSecureJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
         }
         await syncWallet();
       }
