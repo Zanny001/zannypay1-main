@@ -417,8 +417,14 @@ export function WalletProvider({ children }) {
     });
 
     try {
+      if (!user?.id) {
+        return { ok: false, error: 'Sign in again before making a bank transfer.' };
+      }
       let attempt = transferAttemptRef.current || await loadJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
-      if (attempt?.userId && attempt.userId !== user?.id) {
+      // Recovery attempts must be strictly account-scoped. Treat legacy or
+      // incomplete records without an owner as untrusted rather than reusing
+      // their idempotency key in the current customer's session.
+      if (attempt && attempt.userId !== user.id) {
         attempt = null;
         transferAttemptRef.current = null;
         await saveJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
@@ -532,7 +538,13 @@ export function WalletProvider({ children }) {
 
   const getPendingTransferAttempt = useCallback(async () => {
     const attempt = transferAttemptRef.current || await loadJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
-    if (!attempt || (attempt.userId && attempt.userId !== user?.id)) return null;
+    if (!attempt) return null;
+    if (!user?.id || attempt.userId !== user.id) {
+      // Do not expose another account's pending reference or recovery key.
+      transferAttemptRef.current = null;
+      await saveJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
+      return null;
+    }
     let fingerprint = null;
     try { fingerprint = JSON.parse(attempt.fingerprint || 'null'); } catch { /* invalid legacy snapshot */ }
     if (fingerprint?.bank === 'ZannyPay') {
