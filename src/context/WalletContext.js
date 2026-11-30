@@ -484,12 +484,19 @@ export function WalletProvider({ children }) {
         return { ok: false, error: err.message || 'Transfer was rejected.' };
       }
 
-      // Preserve the exact idempotency key after network/timeout errors. A
-      // retry with unchanged details will recover the original server result.
+      // Preserve the exact idempotency key after network/timeout errors.
+      // Surface the pending card immediately so the user can verify the
+      // existing attempt instead of accidentally starting a different payout.
+      const attempt = transferAttemptRef.current || await loadJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
+      if (attempt) transferAttemptRef.current = attempt;
       return {
         ok: false,
         uncertain: true,
-        error: err.message || 'Transfer status could not be confirmed. Retry the same transfer details; do not create a new one.',
+        pending: true,
+        reference: attempt?.reference || null,
+        recoveryKey: attempt?.key || null,
+        message: err.message || 'Transfer status could not be confirmed. Check the existing attempt; do not create a new payout.',
+        error: err.message || 'Transfer status could not be confirmed. Check the existing attempt; do not create a new payout.',
       };
     }
   }, [syncWallet, user?.id]);
