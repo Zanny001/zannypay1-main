@@ -259,6 +259,10 @@ export default function TransferScreen({ navigation, route }) {
   };
 
   const handleInitiateTransfer = () => {
+    if (pendingTransfer) {
+      alert('Transfer awaiting confirmation', 'Check the existing bank transfer status before starting another payment.');
+      return;
+    }
     if (!account || !amount) {
       alert('Missing Info', 'Please enter an account number and amount.');
       return;
