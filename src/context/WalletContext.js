@@ -20,6 +20,7 @@ const STORAGE_KEYS = {
   LOCAL_INVOICES: 'zannypay:localInvoices',
   FUNDING_ATTEMPT: 'zannypay:fundingAttempt',
   TRANSFER_ATTEMPT: 'zannypay:transferAttempt',
+  VTPASS_ATTEMPT: 'zannypay:vtpassAttempt',
 };
 
 const STARTING_BALANCE = 0;
@@ -62,6 +63,7 @@ export function WalletProvider({ children }) {
 
   const localInvoicesRef = useRef([]);
   const transferAttemptRef = useRef(null);
+  const vtpassAttemptRef = useRef(null);
   // Keep one idempotency key for an unchanged transfer attempt across a
   // timeout, lost response or screen remount. Clear it only after success;
   // changing recipient/amount/bank creates a distinct attempt.
@@ -525,27 +527,80 @@ export function WalletProvider({ children }) {
   }, []);
 
   const purchaseVtpassBill = useCallback(async (payload) => {
-    const idempotencyKey = payload.idempotencyKey || generateIdempotencyKey();
+    const fingerprint = JSON.stringify({
+      identifier: payload.identifier,
+      serviceID: payload.serviceID,
+      variation_code: payload.variation_code || null,
+      billersCode: String(payload.billersCode || '').trim(),
+      amount: Number(payload.amount),
+      phone: String(payload.phone || '').trim(),
+    });
+    let attempt = vtpassAttemptRef.current || await loadJSON(STORAGE_KEYS.VTPASS_ATTEMPT, null);
+    if (attempt?.userId && attempt.userId !== user?.id) attempt = null;
+
+    // Never let a different bill replace an unresolved reservation. The same
+    // idempotency key is reused after timeouts and app restarts.
+    if (attempt && attempt.fingerprint !== fingerprint) {
+      return {
+        ok: false,
+        pending: true,
+        transactionId: attempt.transactionId || null,
+        error: 'A previous bill purchase is still awaiting confirmation. Check that transaction before starting another purchase.',
+      };
+    }
+    if (!attempt) {
+      attempt = {
+        fingerprint,
+        key: payload.idempotencyKey || generateIdempotencyKey(),
+        userId: user?.id || null,
+        transactionId: null,
+      };
+    }
+    vtpassAttemptRef.current = attempt;
+    await saveJSON(STORAGE_KEYS.VTPASS_ATTEMPT, attempt);
+
     try {
       const res = await apiPost('/wallet/bill-purchase', {
         ...payload,
         amount: Number(payload.amount),
-        idempotencyKey,
+        idempotencyKey: attempt.key,
       });
       if (res && res.transactionId && res.status) {
-        if (res.status === 'completed') await syncWallet();
-        return { ok: true, data: res, idempotencyKey };
+        attempt = { ...attempt, transactionId: res.transactionId };
+        if (res.status === 'completed' || res.status === 'failed') {
+          vtpassAttemptRef.current = null;
+          await saveJSON(STORAGE_KEYS.VTPASS_ATTEMPT, null);
+        } else {
+          vtpassAttemptRef.current = attempt;
+          await saveJSON(STORAGE_KEYS.VTPASS_ATTEMPT, attempt);
+        }
+        if (res.status === 'completed' || res.status === 'failed') await syncWallet();
+        return { ok: true, data: res, idempotencyKey: attempt.key };
       }
-      return { ok: false, error: res?.message || 'The bill purchase could not be confirmed.', idempotencyKey };
+      return { ok: false, error: res?.message || 'The bill purchase could not be confirmed.', idempotencyKey: attempt.key };
     } catch (err) {
-      return { ok: false, error: err.message, idempotencyKey };
+      const status = Number(err?.status);
+      const definitiveRejection = status >= 400 && status < 500 &&
+        ![408, 409, 425, 429].includes(status);
+      if (definitiveRejection) {
+        vtpassAttemptRef.current = null;
+        await saveJSON(STORAGE_KEYS.VTPASS_ATTEMPT, null);
+      }
+      return { ok: false, error: err.message, idempotencyKey: attempt.key, uncertain: !definitiveRejection };
     }
-  }, [syncWallet]);
+  }, [syncWallet, user?.id]);
 
   const fetchVtpassBillTransaction = useCallback(async (transactionId) => {
     try {
       const res = await apiGet(`/wallet/bill-transactions/${encodeURIComponent(transactionId)}`);
-      if (res?.status === 'completed') await syncWallet();
+      if (res?.status === 'completed' || res?.status === 'failed') {
+        await syncWallet();
+        const attempt = vtpassAttemptRef.current || await loadJSON(STORAGE_KEYS.VTPASS_ATTEMPT, null);
+        if (!attempt?.transactionId || attempt.transactionId === transactionId) {
+          vtpassAttemptRef.current = null;
+          await saveJSON(STORAGE_KEYS.VTPASS_ATTEMPT, null);
+        }
+      }
       return { ok: true, data: res };
     } catch (err) {
       return { ok: false, error: err.message };
