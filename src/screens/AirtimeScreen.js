@@ -1,61 +1,111 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import * as Contacts from 'expo-contacts';
-import { View, Text, StyleSheet, TouchableOpacity, TextInput, ScrollView, Modal, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, TextInput, ScrollView, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useWallet } from '../context/WalletContext';
-import { formatCurrency } from '../utils/format';
-import GradientButton from '../components/GradientButton';
-import SuccessModal from '../components/SuccessModal';
-import PointsRedemptionToggle, { computeMaxRedeemablePoints } from '../components/PointsRedemptionToggle';
 import { useAlert } from '../context/AlertContext';
 
-const AMOUNTS = ['100', '200', '500', '1000', '2000', '5000'];
-const PROVIDERS = ['MTN', 'Airtel', 'Glo', '9mobile'];
-// Keep wallet purchases closed until VTpass sandbox fulfilment and reconciliation pass end-to-end.
-const AIRTIME_AND_DATA_LIVE = false;
-
-// Merged in from the standalone DataScreen — a real plan catalog beats a
-// bare amount grid for data bundles, since data is sold in fixed tiers.
-const DATA_PLANS = [
-  { id: '1', data: '1GB', duration: '1 Day', price: 440 },
-  { id: '2', data: '110MB', duration: '1 Day', price: 50 },
-  { id: '3', data: '500MB', duration: '7 Days', price: 440 },
-  { id: '4', data: '1GB', duration: '7 Days', price: 740 },
-  { id: '5', data: '1.2GB', duration: '30 Days', price: 980 },
-  { id: '6', data: '2GB', duration: '30 Days', price: 1440 },
-  { id: '7', data: '3GB', duration: '30 Days', price: 1470 },
-  { id: '8', data: '10GB', duration: '30 Days', price: 2940 },
+const PROVIDERS = [
+  { label: 'MTN', airtime: 'mtn', data: 'mtn-data' },
+  { label: 'Airtel', airtime: 'airtel', data: 'airtel-data' },
+  { label: 'Glo', airtime: 'glo', data: 'glo-data' },
+  { label: '9mobile', airtime: 'etisalat', data: 'etisalat-data' },
 ];
+
+const unwrap = (value) => value?.content?.content ?? value?.content ?? value?.data?.content ?? value?.data ?? value;
+const asArray = (value) => Array.isArray(value) ? value : [];
 
 export default function AirtimeScreen({ navigation, route }) {
   const { alert } = useAlert();
   const { theme } = useTheme();
-  const { buyAirtime, user } = useWallet();
+  const { fetchVtpassServices, fetchVtpassVariations } = useWallet();
   const [activeTab, setActiveTab] = useState(route?.params?.initialTab === 'Data Bundle' ? 'Data Bundle' : 'Airtime');
-  const [provider, setProvider] = useState(PROVIDERS[0]);
+  const [provider, setProvider] = useState(PROVIDERS[0].label);
   const [phone, setPhone] = useState('');
   const [amount, setAmount] = useState('');
+  const [services, setServices] = useState([]);
+  const [variations, setVariations] = useState([]);
   const [selectedPlan, setSelectedPlan] = useState(null);
-  const [usePoints, setUsePoints] = useState(false);
-  
-  // PIN Modal State
-  const [pinModalVisible, setPinModalVisible] = useState(false);
-  const [pin, setPin] = useState('');
-  const [successInfo, setSuccessInfo] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [contactsVisible, setContactsVisible] = useState(false);
+  const [catalogueLoading, setCatalogueLoading] = useState(false);
+  const [catalogueError, setCatalogueError] = useState('');
   const [contacts, setContacts] = useState([]);
   const [contactsLoading, setContactsLoading] = useState(false);
+
+  const providerConfig = PROVIDERS.find((item) => item.label === provider) || PROVIDERS[0];
+  const identifier = activeTab === 'Airtime' ? 'airtime' : 'data';
+  const serviceId = providerConfig[identifier];
+  const selectedService = services.find((item) => item.serviceID === serviceId);
+
+  useEffect(() => {
+    let alive = true;
+    setCatalogueLoading(true);
+    setCatalogueError('');
+    setServices([]);
+    setVariations([]);
+    setSelectedPlan(null);
+    setAmount('');
+    (async () => {
+      const result = await fetchVtpassServices(identifier);
+      if (!alive) return;
+      if (!result?.ok) {
+        setCatalogueError(result?.error || 'Unable to load the provider catalogue.');
+        setCatalogueLoading(false);
+        return;
+      }
+      const list = asArray(unwrap(result.data));
+      setServices(list.filter((item) => item && item.serviceID));
+      setCatalogueLoading(false);
+    })();
+    return () => { alive = false; };
+  }, [identifier, fetchVtpassServices]);
+
+  useEffect(() => {
+    let alive = true;
+    setVariations([]);
+    setSelectedPlan(null);
+    setAmount('');
+    if (activeTab !== 'Data Bundle' || !selectedService?.serviceID) return () => { alive = false; };
+    setCatalogueLoading(true);
+    setCatalogueError('');
+    (async () => {
+      const result = await fetchVtpassVariations(selectedService.serviceID);
+      if (!alive) return;
+      if (!result?.ok) {
+        setCatalogueError(result?.error || 'Unable to load data plans.');
+        setCatalogueLoading(false);
+        return;
+      }
+      const raw = unwrap(result.data);
+      const plans = asArray(raw?.variations ?? raw?.content?.variations ?? raw);
+      const counts = plans.reduce((map, plan) => {
+        const code = String(plan?.variation_code || '');
+        if (code) map[code] = (map[code] || 0) + 1;
+        return map;
+      }, {});
+      setVariations(plans.filter((plan) =>
+        plan?.variation_code &&
+        counts[String(plan.variation_code)] === 1 &&
+        Number.isFinite(Number(plan.variation_amount)) &&
+        Number(plan.variation_amount) > 0
+      ));
+      setCatalogueLoading(false);
+    })();
+    return () => { alive = false; };
+  }, [activeTab, selectedService?.serviceID, fetchVtpassVariations]);
+
+  const airtimeBounds = useMemo(() => ({
+    min: Number(selectedService?.minimum ?? selectedService?.minimium_amount ?? selectedService?.minimum_amount),
+    max: Number(selectedService?.maximum ?? selectedService?.maximum_amount),
+  }), [selectedService]);
 
   const openContactPicker = async () => {
     try {
       setContactsLoading(true);
       const permission = await Contacts.requestPermissionsAsync();
       if (!permission.granted) {
-        alert('Contacts permission needed', 'Allow contacts access to choose a phone number, or enter the number manually.', null, { type: 'info' });
+        alert('Contacts permission needed', 'Allow contacts access to choose a phone number, or enter it manually.', null, { type: 'info' });
         return;
       }
       const result = await Contacts.getContactsAsync({
@@ -63,15 +113,14 @@ export default function AirtimeScreen({ navigation, route }) {
         sort: Contacts.SortTypes.FirstName,
         pageSize: 250,
       });
-      const usable = (result.data || [])
+      setContacts((result.data || [])
         .filter((contact) => contact.phoneNumbers?.some((item) => item.number))
         .map((contact) => ({
           id: contact.id,
           name: contact.name || 'Unnamed contact',
           number: contact.phoneNumbers.find((item) => item.number)?.number,
-        }));
-      setContacts(usable);
-      setContactsVisible(true);
+        })));
+      alert('Contacts loaded', 'Select a contact in your phone contacts or enter the recipient number manually. Wallet purchases remain disabled.', null, { type: 'info' });
     } catch (error) {
       alert('Unable to open contacts', 'You can still enter the recipient phone number manually.', null, { type: 'error' });
     } finally {
@@ -79,57 +128,16 @@ export default function AirtimeScreen({ navigation, route }) {
     }
   };
 
-  const chooseContact = (contact) => {
-    setPhone(String(contact.number || '').replace(/[()\s-]/g, ''));
-    setContactsVisible(false);
+  const chooseContact = (contact) => setPhone(String(contact.number || '').replace(/[()\\s-]/g, ''));
+
+  const formatNaira = (value) => {
+    const number = Number(value);
+    return Number.isFinite(number) ? '₦' + number.toLocaleString('en-NG', { maximumFractionDigits: 2 }) : '—';
   };
 
-  const handleTopup = () => {
-    if (!AIRTIME_AND_DATA_LIVE) {
-      alert('Sandbox preview only', 'Airtime and data selection is available for integration testing. Wallet purchases remain disabled until provider fulfilment and reconciliation are verified.', null, { type: 'info' });
-      return;
-    }
-    if (!phone || !amount) {
-      alert('Details Required', 'Please enter a phone number and select an amount.');
-      return;
-    }
-    setPin(''); // Reset PIN on new attempt
-    setUsePoints(false);
-    setPinModalVisible(true); // Trigger the PIN input modal
-  };
-
-  const handleConfirmPurchase = async () => {
-    if (pin.length !== 4) {
-      alert('Invalid PIN', 'Please enter your 4-digit transaction PIN.');
-      return;
-    }
-    
-    const pointsToRedeem = usePoints ? computeMaxRedeemablePoints(amount, user?.rewardPoints) : 0;
-    setLoading(true);
-    const res = await buyAirtime({
-      phone,
-      amount,
-      provider,
-      pin,
-      isData: activeTab === 'Data Bundle',
-      pointsToRedeem,
-    });
-    
-    setLoading(false);
-    
-    if (!res.ok) {
-      setPinModalVisible(false);
-      alert('Purchase failed', res.error);
-      return;
-    }
-    
-    setPinModalVisible(false);
-    const savingsNote = pointsToRedeem > 0 ? ` Saved ${formatCurrency(pointsToRedeem / 10)} with points.` : '';
-    const successMessage = activeTab === 'Data Bundle' && selectedPlan
-      ? `${selectedPlan.data} (${selectedPlan.duration}) data purchased for ${phone}.${savingsNote}`
-      : `${formatCurrency(amount)} ${activeTab} purchased for ${phone}.${savingsNote}`;
-    setSuccessInfo({ message: successMessage });
-  };
+  const serviceAvailable = Boolean(selectedService);
+  const validAirtimeAmount = Number(amount) >= airtimeBounds.min &&
+    Number(amount) <= airtimeBounds.max && Number(amount) > 0;
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
@@ -141,202 +149,115 @@ export default function AirtimeScreen({ navigation, route }) {
         <View style={styles.backBtn} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.scroll}>
-        <View style={[styles.availabilityCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-          <Ionicons name="time-outline" size={20} color={theme.primary} />
+      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        <View style={[styles.notice, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <Ionicons name="shield-checkmark-outline" size={21} color={theme.primary} />
           <View style={{ flex: 1 }}>
-            <Text style={[styles.availabilityTitle, { color: theme.text }]}>Airtime & data sandbox preview</Text>
-            <Text style={[styles.availabilityText, { color: theme.textMuted }]}>
-              Explore the top-up flow preview. Payments are disabled while provider credentials and end-to-end fulfilment are being verified.
+            <Text style={[styles.noticeTitle, { color: theme.text }]}>Live VTpass catalogue · sandbox only</Text>
+            <Text style={[styles.noticeText, { color: theme.textMuted }]}>
+              Plans and airtime limits are loaded from the authenticated backend. Wallet purchases are disabled until sandbox fulfilment and reconciliation are verified.
             </Text>
           </View>
         </View>
-        {/* Tab Switcher */}
+
         <View style={[styles.tabContainer, { backgroundColor: theme.surface }]}>
           {['Airtime', 'Data Bundle'].map((tab) => (
-            <TouchableOpacity
-              key={tab}
-              style={[styles.tab, activeTab === tab && { backgroundColor: theme.surfaceAlt }]}
-              onPress={() => {
-                setActiveTab(tab);
-                setAmount('');
-                setSelectedPlan(null);
-              }}
-            >
+            <TouchableOpacity key={tab} style={[styles.tab, activeTab === tab && { backgroundColor: theme.surfaceAlt }]} onPress={() => setActiveTab(tab)}>
               <Text style={[styles.tabText, { color: activeTab === tab ? theme.primary : theme.textMuted }]}>{tab}</Text>
             </TouchableOpacity>
           ))}
         </View>
 
-        {/* Provider Selector */}
         <Text style={[styles.label, { color: theme.textMuted }]}>Network Provider</Text>
         <View style={styles.providerRow}>
-          {PROVIDERS.map((p) => (
-            <TouchableOpacity
-              key={p}
-              style={[styles.providerChip, { borderColor: theme.border, backgroundColor: theme.surface }, provider === p && { backgroundColor: theme.primary, borderColor: theme.primary }]}
-              onPress={() => setProvider(p)}
-            >
-              <Text style={{ color: provider === p ? '#fff' : theme.text, fontWeight: '600' }}>{p}</Text>
+          {PROVIDERS.map((item) => (
+            <TouchableOpacity key={item.label}
+              style={[styles.providerChip, { borderColor: theme.border, backgroundColor: theme.surface }, provider === item.label && { backgroundColor: theme.primary, borderColor: theme.primary }]}
+              onPress={() => setProvider(item.label)}>
+              <Text style={{ color: provider === item.label ? '#fff' : theme.text, fontWeight: '700' }}>{item.label}</Text>
             </TouchableOpacity>
           ))}
         </View>
 
-        {/* Input Card */}
         <View style={[styles.inputCard, { backgroundColor: theme.surface }]}>
-          <Text style={[styles.label, { color: theme.textMuted, marginTop: 0 }]}>Mobile Number</Text>
+          <Text style={[styles.label, { color: theme.textMuted, marginTop: 0 }]}>Recipient Mobile Number</Text>
           <View style={styles.inputRow}>
-            <TextInput
-              style={[styles.input, { color: theme.text }]}
-              placeholder="0800 000 0000"
-              placeholderTextColor={theme.border}
-              keyboardType="phone-pad"
-              value={phone}
-              onChangeText={setPhone}
-            />
-            <TouchableOpacity onPress={openContactPicker} disabled={contactsLoading} accessibilityRole="button" accessibilityLabel="Choose recipient from contacts" style={styles.contactButton}>
-              <Ionicons name={contactsLoading ? "hourglass-outline" : "person-circle-outline"} size={29} color={theme.primary} />
+            <TextInput style={[styles.input, { color: theme.text }]} placeholder="0800 000 0000"
+              placeholderTextColor={theme.textMuted} keyboardType="phone-pad" value={phone} onChangeText={setPhone} />
+            <TouchableOpacity onPress={openContactPicker} disabled={contactsLoading} style={styles.contactButton}
+              accessibilityRole="button" accessibilityLabel="Load contacts">
+              <Ionicons name={contactsLoading ? 'hourglass-outline' : 'person-circle-outline'} size={28} color={theme.primary} />
             </TouchableOpacity>
           </View>
+          {contacts.length > 0 && (
+            <View style={styles.contactList}>
+              {contacts.slice(0, 8).map((contact) => (
+                <TouchableOpacity key={contact.id} onPress={() => chooseContact(contact)} style={[styles.contactChoice, { borderColor: theme.border }]}>
+                  <Text style={{ color: theme.text, fontWeight: '600' }}>{contact.name}</Text>
+                  <Text style={{ color: theme.textMuted }}>{contact.number}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
         </View>
 
-        {activeTab === 'Airtime' ? (
-          <>
-            <Text style={[styles.sectionTitle, { color: theme.text }]}>Top-up Amount</Text>
-            <View style={styles.grid}>
-              {AMOUNTS.map((amt) => (
-                <TouchableOpacity
-                  key={amt}
-                  style={[
-                    styles.gridItem,
-                    { backgroundColor: theme.surface, borderColor: amount === amt ? theme.primary : theme.border },
-                    amount === amt && { backgroundColor: 'rgba(98, 54, 255, 0.15)' }
-                  ]}
-                  onPress={() => setAmount(amt)}
-                >
-                  <Text style={[styles.gridAmt, { color: amount === amt ? theme.primary : theme.text }]}>₦{amt}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            <Text style={[styles.label, { color: theme.textMuted }]}>Or enter a custom amount</Text>
-            <TextInput
-              style={[styles.input, styles.customAmountInput, { color: theme.text, backgroundColor: theme.surface, borderColor: theme.border }]}
-              placeholder="₦0.00"
-              placeholderTextColor={theme.textMuted}
-              keyboardType="numeric"
-              value={amount}
-              onChangeText={setAmount}
-            />
-          </>
-        ) : (
-          <>
-            <Text style={[styles.sectionTitle, { color: theme.text }]}>Choose a Data Plan</Text>
-            <View style={styles.planGrid}>
-              {DATA_PLANS.map((plan) => (
-                <TouchableOpacity
-                  key={plan.id}
-                  style={[
-                    styles.planCard,
-                    { backgroundColor: theme.surface, borderColor: selectedPlan?.id === plan.id ? theme.primary : theme.border },
-                    selectedPlan?.id === plan.id && { backgroundColor: 'rgba(98, 54, 255, 0.15)' },
-                  ]}
-                  onPress={() => {
-                    setSelectedPlan(plan);
-                    setAmount(String(plan.price));
-                  }}
-                >
-                  <Text style={[styles.planData, { color: selectedPlan?.id === plan.id ? theme.primary : theme.text }]}>{plan.data}</Text>
-                  <Text style={[styles.planDuration, { color: theme.textMuted }]}>{plan.duration}</Text>
-                  <Text style={[styles.planPrice, { color: theme.text }]}>₦{plan.price}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </>
-        )}
-
-        <GradientButton title="Sandbox Preview · Payments Disabled" onPress={handleTopup} disabled={!AIRTIME_AND_DATA_LIVE} style={{ marginTop: 20 }} />
-      </ScrollView>
-
-      <Modal visible={contactsVisible} transparent animationType="slide" onRequestClose={() => setContactsVisible(false)}>
-        <View style={styles.modalOverlay}>
-          <View style={[styles.contactsCard, { backgroundColor: theme.surface }]}>
-            <View style={styles.contactsHeader}>
-              <Text style={[styles.modalTitle, { color: theme.text }]}>Choose a contact</Text>
-              <TouchableOpacity onPress={() => setContactsVisible(false)} accessibilityLabel="Close contacts">
-                <Ionicons name="close" size={24} color={theme.text} />
-              </TouchableOpacity>
-            </View>
-            {contacts.length ? (
-              <ScrollView keyboardShouldPersistTaps="handled">
-                {contacts.map((contact) => (
-                  <TouchableOpacity key={contact.id} style={[styles.contactRow, { borderBottomColor: theme.border }]} onPress={() => chooseContact(contact)}>
-                    <View style={[styles.contactAvatar, { backgroundColor: theme.surfaceAlt }]}>
-                      <Ionicons name="person-outline" size={18} color={theme.primary} />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styles.contactName, { color: theme.text }]}>{contact.name}</Text>
-                      <Text style={[styles.contactNumber, { color: theme.textMuted }]}>{contact.number}</Text>
-                    </View>
-                    <Ionicons name="chevron-forward" size={18} color={theme.textMuted} />
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
-            ) : (
-              <Text style={[styles.availabilityText, { color: theme.textMuted }]}>No contacts with phone numbers were found. Enter a number manually.</Text>
+        {catalogueLoading ? (
+          <View style={styles.stateRow}><ActivityIndicator color={theme.primary} /><Text style={[styles.stateText, { color: theme.textMuted }]}>Loading VTpass catalogue…</Text></View>
+        ) : catalogueError ? (
+          <View style={[styles.stateCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+            <Text style={[styles.stateText, { color: theme.text }]}>{catalogueError}</Text>
+            <TouchableOpacity onPress={() => setActiveTab((tab) => tab)}><Text style={{ color: theme.primary, fontWeight: '700', marginTop: 10 }}>Retry by switching tab and back</Text></TouchableOpacity>
+          </View>
+        ) : !serviceAvailable ? (
+          <View style={[styles.stateCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+            <Text style={[styles.stateTitle, { color: theme.text }]}>{provider} {activeTab} is not listed</Text>
+            <Text style={[styles.stateText, { color: theme.textMuted }]}>VTpass has not returned this service in the current catalogue. No estimated plans or prices are shown.</Text>
+          </View>
+        ) : activeTab === 'Airtime' ? (
+          <View>
+            <Text style={[styles.sectionTitle, { color: theme.text }]}>Airtime Amount</Text>
+            <Text style={[styles.boundsText, { color: theme.textMuted }]}>
+              Provider range: {formatNaira(airtimeBounds.min)} – {formatNaira(airtimeBounds.max)}
+            </Text>
+            <TextInput style={[styles.amountInput, { color: theme.text, backgroundColor: theme.surface, borderColor: theme.border }]}
+              placeholder="Enter amount in naira" placeholderTextColor={theme.textMuted}
+              keyboardType="decimal-pad" value={amount} onChangeText={setAmount} />
+            {!!amount && !validAirtimeAmount && (
+              <Text style={styles.validationText}>Enter an amount within the provider's published range.</Text>
             )}
           </View>
-        </View>
-      </Modal>
-
-      {/* PIN Confirmation Modal */}
-      <Modal visible={pinModalVisible} transparent animationType="fade" onRequestClose={() => setPinModalVisible(false)}>
-        <KeyboardAvoidingView
-          style={styles.modalOverlay}
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        >
-          <View style={[styles.modalCard, { backgroundColor: theme.surface }]}>
-            <Text style={[styles.modalTitle, { color: theme.text }]}>Confirm Purchase</Text>
-            <Text style={[styles.modalSubtitle, { color: theme.textMuted }]}>
-              {activeTab === 'Data Bundle' && selectedPlan
-                ? `Buy ${selectedPlan.data} (${selectedPlan.duration}) for ${phone} (${provider}) — ${formatCurrency(amount)}`
-                : `Buy ${formatCurrency(amount)} ${activeTab} for ${phone} (${provider})?`}
-            </Text>
-
-            <PointsRedemptionToggle
-              amount={amount}
-              availablePoints={user?.rewardPoints}
-              enabled={usePoints}
-              onToggle={setUsePoints}
-            />
-            
-            <TextInput
-              style={[styles.pinInput, { backgroundColor: theme.background, borderColor: theme.border, color: theme.text }]}
-              placeholder="••••"
-              placeholderTextColor={theme.textMuted}
-              keyboardType="numeric"
-              secureTextEntry
-              maxLength={4}
-              value={pin}
-              onChangeText={setPin}
-              autoFocus
-            />
-            
-            <GradientButton title="Confirm & Pay" onPress={handleConfirmPurchase} loading={loading} style={{ marginTop: 20 }} />
-            
-            <TouchableOpacity style={{ marginTop: 16, alignItems: 'center' }} onPress={() => setPinModalVisible(false)}>
-              <Text style={{ color: theme.textMuted, fontWeight: '600' }}>Cancel</Text>
-            </TouchableOpacity>
+        ) : (
+          <View>
+            <Text style={[styles.sectionTitle, { color: theme.text }]}>Available Data Plans</Text>
+            {variations.length === 0 ? (
+              <Text style={[styles.stateText, { color: theme.textMuted }]}>No uniquely selectable plans were returned for this network.</Text>
+            ) : (
+              <View style={styles.planGrid}>
+                {variations.map((plan) => {
+                  const selected = selectedPlan?.variation_code === plan.variation_code;
+                  return (
+                    <TouchableOpacity key={plan.variation_code}
+                      style={[styles.planCard, { backgroundColor: theme.surface, borderColor: selected ? theme.primary : theme.border }]}
+                      onPress={() => { setSelectedPlan(plan); setAmount(String(plan.variation_amount)); }}>
+                      <Text style={[styles.planName, { color: selected ? theme.primary : theme.text }]}>{plan.name || 'Data bundle'}</Text>
+                      <Text style={[styles.planPrice, { color: theme.text }]}>{formatNaira(plan.variation_amount)}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            )}
           </View>
-        </KeyboardAvoidingView>
-      </Modal>
+        )}
 
-      <SuccessModal
-        visible={!!successInfo}
-        title="Purchase Successful"
-        message={successInfo?.message}
-        onClose={() => { setSuccessInfo(null); navigation.goBack(); }}
-      />
+        <View style={[styles.disabledAction, { backgroundColor: theme.surfaceAlt, borderColor: theme.border }]}>
+          <Ionicons name="lock-closed-outline" size={17} color={theme.textMuted} />
+          <Text style={[styles.disabledActionText, { color: theme.textMuted }]}>
+            {activeTab === 'Data Bundle' && selectedPlan
+              ? 'Selected plan is preview-only. Payments are disabled.'
+              : 'Wallet purchases are disabled. No PIN or payment request will be sent.'}
+          </Text>
+        </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -346,10 +267,10 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingBottom: 15 },
   backBtn: { width: 40, height: 40, justifyContent: 'center' },
   headerTitle: { fontSize: 20, fontWeight: '800' },
-  scroll: { padding: 20 },
-  availabilityCard: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, borderWidth: 1, borderRadius: 16, padding: 16, marginBottom: 18 },
-  availabilityTitle: { fontSize: 14, fontWeight: '800', marginBottom: 5 },
-  availabilityText: { fontSize: 12, lineHeight: 18 },
+  scroll: { padding: 20, paddingBottom: 36 },
+  notice: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, borderWidth: 1, borderRadius: 16, padding: 16, marginBottom: 18 },
+  noticeTitle: { fontSize: 14, fontWeight: '800', marginBottom: 5 },
+  noticeText: { fontSize: 12, lineHeight: 18 },
   tabContainer: { flexDirection: 'row', borderRadius: 16, padding: 6, marginBottom: 20 },
   tab: { flex: 1, paddingVertical: 14, alignItems: 'center', borderRadius: 12 },
   tabText: { fontSize: 15, fontWeight: '700' },
@@ -357,28 +278,23 @@ const styles = StyleSheet.create({
   providerRow: { flexDirection: 'row', flexWrap: 'wrap' },
   providerChip: { borderWidth: 1, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 10, marginRight: 8, marginBottom: 10 },
   inputCard: { borderRadius: 20, padding: 20, marginTop: 6, marginBottom: 20 },
-  inputRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  inputRow: { flexDirection: 'row', alignItems: 'center' },
   contactButton: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', marginLeft: 8 },
-  contactsCard: { maxHeight: '78%', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20 },
-  contactsHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
-  contactRow: { minHeight: 62, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: StyleSheet.hairlineWidth },
-  contactAvatar: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
-  contactName: { fontSize: 14, fontWeight: '700' },
-  contactNumber: { fontSize: 12, marginTop: 3 },
-  input: { flex: 1, fontSize: 20, fontWeight: '800', padding: 0 },
-  sectionTitle: { fontSize: 16, fontWeight: '800', marginBottom: 15 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
-  gridItem: { width: '31%', borderWidth: 1, borderRadius: 16, paddingVertical: 16, alignItems: 'center', marginBottom: 15 },
-  gridAmt: { fontSize: 18, fontWeight: '800' },
+  input: { flex: 1, fontSize: 18, fontWeight: '700', padding: 0 },
+  contactList: { marginTop: 10 },
+  contactChoice: { borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 9 },
+  sectionTitle: { fontSize: 16, fontWeight: '800', marginBottom: 8 },
+  boundsText: { fontSize: 12, marginBottom: 12 },
+  amountInput: { borderRadius: 12, paddingHorizontal: 16, paddingVertical: 14, borderWidth: 1, fontSize: 18, fontWeight: '700' },
+  validationText: { color: '#DC2626', fontSize: 12, marginTop: 8 },
   planGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
-  planCard: { width: '48%', borderWidth: 1, borderRadius: 16, paddingVertical: 16, alignItems: 'center', marginBottom: 12 },
-  planData: { fontSize: 18, fontWeight: '800' },
-  planDuration: { fontSize: 11, fontWeight: '600', marginTop: 4 },
-  planPrice: { fontSize: 14, fontWeight: '700', marginTop: 8 },
-  customAmountInput: { borderRadius: 12, paddingHorizontal: 16, paddingVertical: 14, borderWidth: 1 },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
-  modalCard: { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, paddingBottom: 40 },
-  modalTitle: { fontSize: 20, fontWeight: '800', textAlign: 'center' },
-  modalSubtitle: { fontSize: 13, textAlign: 'center', marginTop: 8, marginBottom: 20 },
-  pinInput: { borderRadius: 12, borderWidth: 1, textAlign: 'center', fontSize: 24, letterSpacing: 8, paddingVertical: 15 }
+  planCard: { width: '48%', borderWidth: 1, borderRadius: 14, padding: 14, marginBottom: 12, minHeight: 86, justifyContent: 'center' },
+  planName: { fontSize: 13, fontWeight: '700' },
+  planPrice: { fontSize: 15, fontWeight: '800', marginTop: 8 },
+  stateRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, padding: 24 },
+  stateCard: { borderWidth: 1, borderRadius: 14, padding: 16, marginTop: 10 },
+  stateTitle: { fontSize: 14, fontWeight: '800', marginBottom: 6 },
+  stateText: { fontSize: 12, lineHeight: 18 },
+  disabledAction: { flexDirection: 'row', alignItems: 'center', gap: 9, borderWidth: 1, borderRadius: 14, padding: 14, marginTop: 22 },
+  disabledActionText: { flex: 1, fontSize: 12, lineHeight: 17, fontWeight: '600' },
 });
