@@ -186,7 +186,11 @@ const apiWrite = async (method, endpoint, payload, fallbackConfig, isRetry) => {
     });
     const data = await response.json().catch(() => ({}));
     devLog(`[API ${method}] Response from ${safeEndpointLabel(endpoint)}:`, redact(data));
-    if (!response.ok) throw new Error(extractErrorMessage(data, `API ${method} request failed`));
+    if (!response.ok) {
+      const error = new Error(extractErrorMessage(data, `API ${method} request failed`));
+      error.status = response.status;
+      throw error;
+    }
     return data;
   } catch (error) {
     console.error(`[API ${method} Error] ${safeEndpointLabel(endpoint)}:`, error.message);
@@ -197,9 +201,7 @@ const apiWrite = async (method, endpoint, payload, fallbackConfig, isRetry) => {
     ) {
       const canPersistForRetry =
         Platform.OS !== 'web' &&
-        !isRetry &&
-        !NEVER_QUEUE_FINANCIAL_ENDPOINTS.has(endpoint) &&
-        !NEVER_QUEUE_SENSITIVE_ENDPOINTS.has(endpoint);
+        !isRetry && !NEVER_QUEUE_FINANCIAL_ENDPOINTS.has(endpoint) && !NEVER_QUEUE_SENSITIVE_ENDPOINTS.has(endpoint);
       if (canPersistForRetry) {
         await SyncEngine.enqueue(`${method}_RETRY`, {
           method,
