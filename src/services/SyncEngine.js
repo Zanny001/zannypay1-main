@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
 
 const QUEUE_KEY = '@zannypay_sync_queue';
 
@@ -60,6 +61,7 @@ export const SyncEngine = {
   // Returns the generated id so a completed USSD fallback can cancel its
   // matching queued retry and avoid sending the same transaction twice.
   enqueue: async (actionType, payload) => {
+    if (Platform.OS === 'web') return null;
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     try {
       await withQueueMutation(async () => {
@@ -105,6 +107,7 @@ export const SyncEngine = {
   },
 
   processQueue: (retryHandler) => {
+    if (Platform.OS === 'web') return Promise.resolve();
     if (inFlight) return inFlight;
     inFlight = runQueue(retryHandler)
       .catch((error) => {
