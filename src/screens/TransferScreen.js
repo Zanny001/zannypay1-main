@@ -28,7 +28,7 @@ const QUICK_AMOUNTS = [500, 1000, 2000, 5000, 10000];
 export default function TransferScreen({ navigation, route }) {
   const { alert } = useAlert();
   const { theme } = useTheme();
-  const { balance, transferMoney, transactions, resolveRecipient, beneficiaries, fetchBeneficiaries } = useWallet();
+  const { balance, transferMoney, getPendingTransferAttempt, verifyPendingTransfer, transactions, resolveRecipient, beneficiaries, fetchBeneficiaries } = useWallet();
 
   // 'bank' = external transfer, 'zanny' = internal ZannyPay-to-ZannyPay transfer
   const [tab, setTab] = useState('bank');
@@ -48,6 +48,8 @@ export default function TransferScreen({ navigation, route }) {
   const [showPinModal, setShowPinModal] = useState(false);
   const [successInfo, setSuccessInfo] = useState(null); // { message, txn } while the success modal is shown
   const [loading, setLoading] = useState(false);
+  const [pendingTransfer, setPendingTransfer] = useState(null);
+  const [checkingTransfer, setCheckingTransfer] = useState(false);
 
   const scrollRef = useRef(null);
   const amountInputRef = useRef(null);
@@ -70,13 +72,28 @@ export default function TransferScreen({ navigation, route }) {
 
   useFocusEffect(
     useCallback(() => {
+      let active = true;
       fetchBeneficiaries();
-    }, [fetchBeneficiaries])
+      getPendingTransferAttempt().then((attempt) => {
+        if (active && (attempt?.reference || attempt?.key)) {
+          setPendingTransfer((current) => current || {
+            reference: attempt.reference || null,
+            key: attempt.key,
+            message: 'A previous bank transfer is awaiting confirmation. Check its status before starting another transfer.',
+          });
+        }
+      }).catch(() => {
+        // Keep the transfer form available if local recovery data is unavailable.
+      });
+      return () => { active = false; };
+    }, [fetchBeneficiaries, getPendingTransferAttempt])
   );
 
   const recentTransfers = useMemo(() => {
     const transferTxns = (transactions || []).filter(
-      (t) => t.type === 'debit' && (t.category || '').toLowerCase() === 'transfer' && t.recipientAccount
+      (t) => t.type === 'debit' &&
+        ['transfer', 'external_bank_transfer'].includes((t.category || '').toLowerCase()) &&
+        t.recipientAccount
     );
     const seen = new Set();
     const items = [];
@@ -85,7 +102,7 @@ export default function TransferScreen({ navigation, route }) {
       seen.add(t.recipientAccount);
       items.push({
         id: t.id,
-        name: (t.title || '').replace(/^Transfer to /, ''),
+        name: (t.title || '').replace(/^(?:Transfer to |Bank transfer to )/i, ''),
         acc: t.recipientAccount,
         bank: t.bank || null,
         date: formatDate(t.createdAt).split(' · ')[0],
@@ -254,16 +271,6 @@ export default function TransferScreen({ navigation, route }) {
       alert('Verify Account', 'Select a bank and enter a valid 10-digit account number. Wait for the account name to be confirmed before continuing.');
       return;
     }
-    // Do not collect a transaction PIN or submit an external payout until
-    // the backend has a verified disbursement provider. The account-name
-    // lookup is live, but name resolution alone is not a money-transfer rail.
-    if (tab === 'bank') {
-      alert(
-        'Bank Transfers Unavailable',
-        'The recipient account can be verified, but outgoing bank transfers are not yet connected to a live payout provider. You can still send money to another ZannyPay account.',
-      );
-      return;
-    }
     if (parseFloat(amount) > balance) {
       alert('Insufficient Funds', 'You do not have enough balance for this transfer.');
       return;
@@ -291,12 +298,55 @@ export default function TransferScreen({ navigation, route }) {
     setShowPinModal(false);
     setPin('');
 
-    if (!res.ok) {
-      alert('Transfer Failed', res.error);
+    if (res.pending) {
+      if (res.reference || res.recoveryKey) setPendingTransfer({ reference: res.reference || null, key: res.recoveryKey || null, message: res.message || 'Your bank transfer is still being confirmed.' });
+      const referenceText = res.reference ? ` Reference: ${res.reference}.` : '';
+      alert(
+        'Transfer Processing',
+        `${res.message || 'Your bank transfer is still being confirmed.'}${referenceText} Do not submit this payment again. Check your transaction history for updates.`,
+      );
       return;
     }
 
-    setSuccessInfo({ message: `Sent ${formatCurrency(amount)} to ${account}.`, txn: res.txn });
+    if (!res.ok) {
+      alert(
+        res.uncertain ? 'Transfer Status Unconfirmed' : 'Transfer Failed',
+        res.error || 'The transfer could not be confirmed.',
+      );
+      return;
+    }
+
+    setSuccessInfo({ message: `Sent ${formatCurrency(amount)} to ${resolvedRecipient?.name || account}.`, txn: res.txn });
+  };
+
+  const handleCheckPendingTransfer = async () => {
+    if ((!pendingTransfer?.reference && !pendingTransfer?.key) || checkingTransfer) return;
+    setCheckingTransfer(true);
+    try {
+      const result = await verifyPendingTransfer({ reference: pendingTransfer.reference, key: pendingTransfer.key });
+      if (!result.ok) throw new Error(result.error || 'Transfer status could not be checked.');
+      const status = result.status;
+      if (status === 'completed' || status === 'success') {
+        setPendingTransfer(null);
+        alert('Transfer successful', 'Paystack has confirmed this transfer. Your transaction history has been refreshed.');
+      } else if (status === 'failed' || status === 'reversed') {
+        setPendingTransfer(null);
+        alert(status === 'reversed' ? 'Transfer reversed' : 'Transfer failed', 'Paystack has confirmed the final transfer status. Your wallet and transaction history have been refreshed.');
+      } else if (status === 'not_found') {
+        setPendingTransfer((current) => current ? {
+          ...current,
+          message: 'The server has not recorded this attempt yet. If you retry, use the exact same bank, account, amount and note so ZannyPay reuses the original recovery key.',
+        } : current);
+        alert('Transfer not yet recorded', 'No payout record exists yet. You may retry only the exact same transfer details; the original recovery key will be reused. Do not create a different payout.');
+      } else {
+        setPendingTransfer((current) => current ? { ...current, message: 'Paystack has not confirmed a final status yet. Do not submit this transfer again.' } : current);
+        alert('Transfer still processing', 'No final provider confirmation is available yet. Do not send the payment again; check the status later.');
+      }
+    } catch (error) {
+      alert('Unable to verify transfer', error.message || 'Transfer status could not be checked. Your existing transfer remains unchanged.');
+    } finally {
+      setCheckingTransfer(false);
+    }
   };
 
   const renderRecentItem = (item) => (
@@ -360,6 +410,26 @@ export default function TransferScreen({ navigation, route }) {
       </View>
 
       <ScrollView ref={scrollRef} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        {pendingTransfer ? (
+          <View style={[styles.pendingTransferCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+            <View style={styles.pendingTransferHeader}>
+              <Ionicons name="time-outline" size={20} color={theme.warning || theme.primary} />
+              <Text style={[styles.pendingTransferTitle, { color: theme.text }]}>Bank transfer awaiting confirmation</Text>
+            </View>
+            <Text style={[styles.pendingTransferMessage, { color: theme.textMuted }]}>{pendingTransfer.message}</Text>
+            <Text style={[styles.pendingTransferReference, { color: theme.textMuted }]}>Reference: {pendingTransfer.reference || 'Provider reference not yet available'}</Text>
+            <TouchableOpacity
+              style={[styles.pendingTransferButton, { backgroundColor: theme.primary, opacity: checkingTransfer ? 0.65 : 1 }]}
+              onPress={handleCheckPendingTransfer}
+              disabled={checkingTransfer}
+              accessibilityRole="button"
+              accessibilityLabel="Check bank transfer status"
+            >
+              {checkingTransfer ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.pendingTransferButtonText}>Check transfer status</Text>}
+            </TouchableOpacity>
+          </View>
+        ) : null}
+
         <Text style={[styles.balanceText, { color: theme.textMuted }]}>
           Available: <Text style={{ color: theme.success, fontWeight: '800' }}>{formatCurrency(balance)}</Text>
         </Text>
@@ -629,6 +699,13 @@ const styles = StyleSheet.create({
   tabIndicator: { position: 'absolute', bottom: 0, width: '40%', height: 2, borderRadius: 1 },
 
   scroll: { padding: 24 },
+  pendingTransferCard: { borderWidth: 1, borderRadius: 16, padding: 16, marginBottom: 18 },
+  pendingTransferHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  pendingTransferTitle: { fontSize: 14, fontWeight: '800', flex: 1 },
+  pendingTransferMessage: { fontSize: 12, lineHeight: 18, marginTop: 8 },
+  pendingTransferReference: { fontSize: 11, marginTop: 6 },
+  pendingTransferButton: { minHeight: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginTop: 12, paddingHorizontal: 14 },
+  pendingTransferButtonText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
   balanceText: { textAlign: 'center', fontSize: 14, marginBottom: 20, fontWeight: '600' },
   label: { fontSize: 13, fontWeight: '700', marginBottom: 10, marginTop: 20 },
   quickAmountRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
