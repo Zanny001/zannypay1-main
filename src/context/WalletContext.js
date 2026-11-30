@@ -496,18 +496,21 @@ export function WalletProvider({ children }) {
     const attempt = transferAttemptRef.current || await loadJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
     if (!attempt || (attempt.userId && attempt.userId !== user?.id)) return null;
     transferAttemptRef.current = attempt;
-    return attempt.reference ? { reference: attempt.reference } : null;
+    return { reference: attempt.reference || null, key: attempt.key };
   }, [user?.id]);
 
-  const verifyPendingTransfer = useCallback(async (reference) => {
-    if (!reference) return { ok: false, error: 'Missing transfer reference.' };
+  const verifyPendingTransfer = useCallback(async ({ reference, key } = {}) => {
+    if (!reference && !key) return { ok: false, error: 'Missing transfer recovery details.' };
     try {
-      const result = await apiGet(`/wallet/transfer-status/${encodeURIComponent(reference)}`);
+      const endpoint = reference
+        ? `/wallet/transfer-status/${encodeURIComponent(reference)}`
+        : `/wallet/transfer-status/by-key/${encodeURIComponent(key)}`;
+      const result = await apiGet(endpoint);
       const status = String(result?.status || 'pending').toLowerCase();
       const terminal = ['completed', 'success', 'failed', 'reversed'].includes(status);
       if (terminal) {
         const attempt = transferAttemptRef.current || await loadJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
-        if (attempt?.reference === reference) {
+        if ((reference && attempt?.reference === reference) || (!reference && attempt?.key === key)) {
           transferAttemptRef.current = null;
           await saveJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
         }
