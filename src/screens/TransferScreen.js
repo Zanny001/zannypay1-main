@@ -79,6 +79,7 @@ export default function TransferScreen({ navigation, route }) {
           setPendingTransfer((current) => current || {
             reference: attempt.reference || null,
             key: attempt.key,
+            retryAllowed: false,
             message: 'A previous bank transfer is awaiting confirmation. Check its status before starting another transfer.',
           });
         }
@@ -106,6 +107,7 @@ export default function TransferScreen({ navigation, route }) {
       setPendingTransfer({
         reference: pending.reference || null,
         key: pending.idempotencyKey || null,
+        retryAllowed: false,
         message: 'A previous bank transfer is awaiting provider confirmation. Check its status before starting another transfer.',
       });
     }
@@ -282,6 +284,10 @@ export default function TransferScreen({ navigation, route }) {
   };
 
   const handleInitiateTransfer = () => {
+    if (pendingTransfer && !pendingTransfer.retryAllowed) {
+      alert('Transfer awaiting confirmation', 'Check the existing transfer status first. Do not start another payout while this one is unresolved.');
+      return;
+    }
     if (!account || !amount) {
       alert('Missing Info', 'Please enter an account number and amount.');
       return;
@@ -302,6 +308,11 @@ export default function TransferScreen({ navigation, route }) {
   };
 
   const handleConfirmTransfer = async () => {
+    if (pendingTransfer && !pendingTransfer.retryAllowed) {
+      setShowPinModal(false);
+      alert('Transfer awaiting confirmation', 'The existing payout is not confirmed yet. Check its status instead of submitting another transfer.');
+      return;
+    }
     if (pin.length !== 4) {
       alert('Invalid PIN', 'Please enter your 4-digit transaction PIN.');
       return;
@@ -322,7 +333,7 @@ export default function TransferScreen({ navigation, route }) {
     setPin('');
 
     if (res.pending) {
-      if (res.reference || res.recoveryKey) setPendingTransfer({ reference: res.reference || null, key: res.recoveryKey || null, message: res.message || 'Your bank transfer is still being confirmed.' });
+      if (res.reference || res.recoveryKey) setPendingTransfer({ reference: res.reference || null, key: res.recoveryKey || null, retryAllowed: false, message: res.message || 'Your bank transfer is still being confirmed.' });
       const referenceText = res.reference ? ` Reference: ${res.reference}.` : '';
       alert(
         'Transfer Processing',
@@ -358,7 +369,8 @@ export default function TransferScreen({ navigation, route }) {
       } else if (status === 'not_found') {
         setPendingTransfer((current) => current ? {
           ...current,
-          message: 'The server has not recorded this attempt yet. If you retry, use the exact same bank, account, amount and note so ZannyPay reuses the original recovery key.',
+          retryAllowed: true,
+          message: 'The server has not recorded this attempt yet. You may retry only the exact same bank, account, amount and note so ZannyPay reuses the original recovery key.',
         } : current);
         alert('Transfer not yet recorded', 'No payout record exists yet. You may retry only the exact same transfer details; the original recovery key will be reused. Do not create a different payout.');
       } else {
