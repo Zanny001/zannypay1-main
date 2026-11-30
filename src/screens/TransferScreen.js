@@ -343,6 +343,7 @@ export default function TransferScreen({ navigation, route }) {
     }
 
     if (!res.ok) {
+      if (res.terminal) setPendingTransfer(null);
       alert(
         res.uncertain ? 'Transfer Status Unconfirmed' : 'Transfer Failed',
         res.error || 'The transfer could not be confirmed.',
