@@ -71,7 +71,12 @@ function canWriteCookie(doc) {
  * interpreted as permission to restore an authenticated session.
  */
 export function hasPendingWebLogout() {
-  const storage = getStorage();
+  let storage;
+  try {
+    storage = globalThis.localStorage || null;
+  } catch {
+    return true;
+  }
   if (storage) {
     try {
       if (storage.getItem(STORAGE_KEY) === '1') return true;
@@ -116,8 +121,14 @@ export function markWebLogoutPending() {
  */
 export function clearWebLogoutPending() {
   let storageCleared = true;
-  const storage = getStorage();
-  if (storage) {
+  let storage;
+  try {
+    storage = globalThis.localStorage || null;
+  } catch {
+    storageCleared = false;
+    storage = null;
+  }
+  if (storage && storageCleared) {
     try {
       if (storage.getItem(STORAGE_KEY) === '1') {
         storage.removeItem(STORAGE_KEY);
@@ -133,5 +144,10 @@ export function clearWebLogoutPending() {
   if (hasCookie(doc, COOKIE_KEY)) {
     cookieCleared = writeCookie(doc, COOKIE_KEY, '', 0);
   }
-  return storageCleared && cookieCleared;
+
+  // A successful clear must leave at least one verified persistence channel
+  // available; otherwise a new login could be revoked on the next reload.
+  const persistenceAvailable =
+    canWriteStorage(storage) || canWriteCookie(doc);
+  return storageCleared && cookieCleared && persistenceAvailable;
 }
