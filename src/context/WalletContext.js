@@ -154,7 +154,7 @@ export function WalletProvider({ children }) {
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextState) => {
-      if (nextState === 'active' && isAuthenticated) {
+      if (nextState === 'active' && isAuthenticated && Platform.OS !== 'web') {
         drainOfflineQueue();
       }
     });
@@ -185,6 +185,7 @@ export function WalletProvider({ children }) {
         setIsBalanceHidden(savedHideBalance || false);
 
         if (Platform.OS === 'web') {
+          await SyncEngine.clear();
           localInvoicesRef.current = [];
           // Never hydrate private customer data from browser storage before
           // the server has validated the HttpOnly session cookie.
