@@ -456,7 +456,12 @@ export function WalletProvider({ children }) {
         transferAttemptRef.current = null;
         await saveJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
         await syncWallet();
-        return { ok: false, error: res?.message || 'The bank transfer failed and the wallet funds have been returned.' };
+        return {
+          ok: false,
+          terminal: true,
+          status: 'failed',
+          error: res?.message || 'The bank transfer failed and the wallet funds have been returned.',
+        };
       }
 
       if (res?.success) {
