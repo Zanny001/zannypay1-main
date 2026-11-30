@@ -14,9 +14,9 @@ const API_URL =
     : process.env.EXPO_PUBLIC_API_URL || 'https://zannypay-backend.onrender.com/api/v1';
 
 // Browser storage is not an acceptable place for a bearer session token:
-// any script executing in the origin can read localStorage. Web sign-in
-// must be served through a backend-for-frontend that issues an httpOnly,
-// Secure, SameSite cookie. Until that BFF exists, fail closed on web.
+// any script executing in the origin can read localStorage. Web sign-in is
+// cookie-backed through the same-origin proxy; native sessions remain in
+// SecureStore. Never persist or hydrate a bearer token on web.
 const WEB_SESSION_ERROR =
   'Secure web sign-in is unavailable until the ZannyPay web session proxy is configured.';
 
@@ -25,6 +25,7 @@ export const getSavedToken = async () => {
     // Remove tokens left by older builds; never read them into application JS.
     try {
       globalThis.localStorage?.removeItem('userToken');
+      await SecureStore.deleteItemAsync('userToken');
     } catch {
       // Storage may be unavailable in restricted browser contexts.
     }
@@ -43,6 +44,7 @@ export const clearToken = async () => {
   if (Platform.OS === 'web') {
     try {
       globalThis.localStorage?.removeItem('userToken');
+      await SecureStore.deleteItemAsync('userToken');
     } catch {
       // Logout must remain safe if browser storage is unavailable.
     }
