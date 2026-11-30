@@ -32,6 +32,7 @@ export default function AirtimeScreen({ navigation, route }) {
   const [catalogueError, setCatalogueError] = useState('');
   const [contacts, setContacts] = useState([]);
   const [contactsLoading, setContactsLoading] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   const providerConfig = PROVIDERS.find((item) => item.label === provider) || PROVIDERS[0];
   const identifier = activeTab === 'Airtime' ? 'airtime' : 'data';
@@ -59,7 +60,7 @@ export default function AirtimeScreen({ navigation, route }) {
       setCatalogueLoading(false);
     })();
     return () => { alive = false; };
-  }, [identifier, fetchVtpassServices]);
+  }, [identifier, fetchVtpassServices, reloadKey]);
 
   useEffect(() => {
     let alive = true;
@@ -206,7 +207,7 @@ export default function AirtimeScreen({ navigation, route }) {
         ) : catalogueError ? (
           <View style={[styles.stateCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <Text style={[styles.stateText, { color: theme.text }]}>{catalogueError}</Text>
-            <TouchableOpacity onPress={() => setActiveTab((tab) => tab)}><Text style={{ color: theme.primary, fontWeight: '700', marginTop: 10 }}>Retry by switching tab and back</Text></TouchableOpacity>
+            <TouchableOpacity onPress={() => setReloadKey((value) => value + 1)}><Text style={{ color: theme.primary, fontWeight: '700', marginTop: 10 }}>Retry by switching tab and back</Text></TouchableOpacity>
           </View>
         ) : !serviceAvailable ? (
           <View style={[styles.stateCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
