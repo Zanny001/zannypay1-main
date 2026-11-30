@@ -437,6 +437,30 @@ export function WalletProvider({ children }) {
   }, [user]);
 
   const transferMoney = useCallback(async ({ recipientAccount, amount, pin, bank, bankCode, note, recipientName, idempotencyKey }) => {
+    // Internal ZannyPay transfers use the existing wallet-to-wallet ledger
+    // path. Paystack recovery keys apply only to external bank payouts; never
+    // leave an internal transfer stuck behind an external-provider status card.
+    if (bank === 'ZannyPay') {
+      try {
+        const res = await apiPost('/wallet/transfer', {
+          recipientAccount,
+          amount: parseFloat(amount),
+          pin,
+          bank,
+          note,
+          recipientName,
+        }, { type: 'transfer', amount, account: recipientAccount });
+        if (!res?.success) {
+          return { ok: false, error: res?.error || res?.message || 'Transfer was rejected.' };
+        }
+        const data = await syncWallet();
+        const txn = data?.transactions?.find((t) => t.id === res.transactionId) || null;
+        return { ok: true, txn, transactionId: res.transactionId };
+      } catch (err) {
+        return { ok: false, error: err.message || 'Internal transfer could not be confirmed.' };
+      }
+    }
+
     const fingerprint = JSON.stringify({
       recipientAccount,
       amount: parseFloat(amount),
@@ -562,6 +586,13 @@ export function WalletProvider({ children }) {
   const getPendingTransferAttempt = useCallback(async () => {
     const attempt = transferAttemptRef.current || await loadTransferAttempt();
     if (!attempt || (attempt.userId && attempt.userId !== user?.id)) return null;
+    let fingerprint = null;
+    try { fingerprint = JSON.parse(attempt.fingerprint || 'null'); } catch { /* invalid legacy snapshot */ }
+    if (fingerprint?.bank === 'ZannyPay') {
+      transferAttemptRef.current = null;
+      await saveJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
+      return null;
+    }
     transferAttemptRef.current = attempt;
     return { reference: attempt.reference || null, key: attempt.key };
   }, [user?.id]);
