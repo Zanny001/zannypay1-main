@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { AppState, Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
-import { saveJSON, loadJSON } from '../utils/storage';
+import { saveJSON, loadJSON, removeKey } from '../utils/storage';
 import { apiGet, apiPost, apiPatch, apiDelete, getSavedToken, saveToken, clearToken, generateIdempotencyKey } from '../services/apiClient';
 import { logLoginActivity } from '../utils/loginActivity';
 import { SyncEngine } from '../services/SyncEngine';
@@ -40,17 +40,41 @@ async function loadSecureJSON(key, fallback = null) {
 }
 
 async function saveSecureJSON(key, value) {
-  if (Platform.OS === 'web') return;
+  if (Platform.OS === 'web') {
+    await removeKey(key);
+    return;
+  }
   try {
     if (value == null) {
       await SecureStore.deleteItemAsync(key);
-      return;
+    } else {
+      await SecureStore.setItemAsync(key, JSON.stringify(value));
     }
-    await SecureStore.setItemAsync(key, JSON.stringify(value));
   } catch {
     // Server transaction history remains the recovery source if secure
     // device storage is unavailable; never fall back to plaintext storage.
+  } finally {
+    // Remove any copy left by older app versions in AsyncStorage.
+    await removeKey(key);
   }
+}
+
+async function loadTransferAttempt() {
+  const secureAttempt = await loadTransferAttempt();
+  if (secureAttempt) {
+    await removeKey(STORAGE_KEYS.TRANSFER_ATTEMPT);
+    return secureAttempt;
+  }
+
+  // One-time migration of pending attempts from older app versions. The
+  // details are moved into SecureStore and the plaintext copy is removed.
+  const legacyAttempt = await loadJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
+  if (legacyAttempt) {
+    await saveSecureJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, legacyAttempt);
+  } else {
+    await removeKey(STORAGE_KEYS.TRANSFER_ATTEMPT);
+  }
+  return legacyAttempt;
 }
 
 const toNumber = (value) => {
@@ -422,7 +446,7 @@ export function WalletProvider({ children }) {
     });
 
     try {
-      let attempt = transferAttemptRef.current || await loadSecureJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
+      let attempt = transferAttemptRef.current || await loadTransferAttempt();
       if (attempt?.userId && attempt.userId !== user?.id) {
         attempt = null;
         transferAttemptRef.current = null;
@@ -524,7 +548,7 @@ export function WalletProvider({ children }) {
   }, [syncWallet, user?.id]);
 
   const getPendingTransferAttempt = useCallback(async () => {
-    const attempt = transferAttemptRef.current || await loadSecureJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
+    const attempt = transferAttemptRef.current || await loadTransferAttempt();
     if (!attempt || (attempt.userId && attempt.userId !== user?.id)) return null;
     transferAttemptRef.current = attempt;
     return { reference: attempt.reference || null, key: attempt.key };
@@ -540,7 +564,7 @@ export function WalletProvider({ children }) {
       const status = String(result?.status || 'pending').toLowerCase();
       const terminal = ['completed', 'success', 'failed', 'reversed'].includes(status);
       if (terminal) {
-        const attempt = transferAttemptRef.current || await loadSecureJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
+        const attempt = transferAttemptRef.current || await loadTransferAttempt();
         if ((reference && attempt?.reference === reference) || (!reference && attempt?.key === key)) {
           transferAttemptRef.current = null;
           await saveSecureJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
