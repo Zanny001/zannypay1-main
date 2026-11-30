@@ -382,6 +382,7 @@ export function WalletProvider({ children }) {
       });
       const validToken = res?.access_token || res?.token;
       if (res && (isWeb ? res.user : validToken)) {
+        if (isWeb) clearWebLogoutPending();
         if (!isWeb) await saveToken(validToken);
         setToken(isWeb ? null : validToken);
         setUser(res.user);
