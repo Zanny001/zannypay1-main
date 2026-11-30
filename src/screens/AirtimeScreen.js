@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import * as Contacts from 'expo-contacts';
-import { View, Text, StyleSheet, TouchableOpacity, TextInput, ScrollView, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, TextInput, ScrollView, ActivityIndicator, Modal } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
@@ -20,7 +20,7 @@ const asArray = (value) => Array.isArray(value) ? value : [];
 export default function AirtimeScreen({ navigation, route }) {
   const { alert } = useAlert();
   const { theme } = useTheme();
-  const { fetchVtpassServices, fetchVtpassVariations } = useWallet();
+  const { balance, fetchVtpassServices, fetchVtpassVariations, purchaseVtpassBill, fetchVtpassBillTransaction } = useWallet();
   const [activeTab, setActiveTab] = useState(route?.params?.initialTab === 'Data Bundle' ? 'Data Bundle' : 'Airtime');
   const [provider, setProvider] = useState(PROVIDERS[0].label);
   const [phone, setPhone] = useState('');
@@ -33,6 +33,11 @@ export default function AirtimeScreen({ navigation, route }) {
   const [contacts, setContacts] = useState([]);
   const [contactsLoading, setContactsLoading] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const [pin, setPin] = useState('');
+  const [showPinModal, setShowPinModal] = useState(false);
+  const [purchaseLoading, setPurchaseLoading] = useState(false);
+  const [statusLoading, setStatusLoading] = useState(false);
+  const [purchaseResult, setPurchaseResult] = useState(null);
 
   const providerConfig = PROVIDERS.find((item) => item.label === provider) || PROVIDERS[0];
   const identifier = activeTab === 'Airtime' ? 'airtime' : 'data';
@@ -100,6 +105,96 @@ export default function AirtimeScreen({ navigation, route }) {
     min: Number(selectedService?.minimum ?? selectedService?.minimium_amount ?? selectedService?.minimum_amount),
     max: Number(selectedService?.maximum ?? selectedService?.maximum_amount),
   }), [selectedService]);
+
+  const normalizedPhone = phone.replace(/[^0-9]/g, '');
+  const validPhone = normalizedPhone.length >= 10 && normalizedPhone.length <= 15;
+  const selectedAmount = Number(amount);
+  const validAmount = Number.isFinite(selectedAmount) && selectedAmount >= 1 &&
+    (activeTab === 'Airtime' ? validAirtimeAmount : Boolean(selectedPlan));
+
+  const openPurchaseConfirmation = () => {
+    if (!serviceAvailable) {
+      alert('Service unavailable', 'This provider is not currently available in the VTpass catalogue.', null, { type: 'warning' });
+      return;
+    }
+    if (!validPhone) {
+      alert('Check recipient number', 'Enter a valid mobile number before continuing.', null, { type: 'warning' });
+      return;
+    }
+    if (!validAmount) {
+      alert('Check amount or plan', activeTab === 'Airtime'
+        ? 'Enter an airtime amount within the provider range.'
+        : 'Select an available data plan.', null, { type: 'warning' });
+      return;
+    }
+    if (selectedAmount > Number(balance || 0)) {
+      alert('Insufficient wallet balance', 'Your available wallet balance is not enough for this purchase.', null, { type: 'warning' });
+      return;
+    }
+    setPin('');
+    setShowPinModal(true);
+  };
+
+  const confirmPurchase = async () => {
+    if (!/^[0-9]{4,6}$/.test(pin)) {
+      alert('Invalid PIN', 'Enter your 4–6 digit transaction PIN.', null, { type: 'warning' });
+      return;
+    }
+    setPurchaseLoading(true);
+    const result = await purchaseVtpassBill({
+      identifier,
+      serviceID: serviceId,
+      ...(activeTab === 'Data Bundle' ? { variation_code: selectedPlan?.variation_code } : {}),
+      billersCode: normalizedPhone,
+      phone: normalizedPhone,
+      amount: selectedAmount,
+      pin,
+    });
+    setPurchaseLoading(false);
+    setShowPinModal(false);
+    setPin('');
+    if (result?.ok && result.data) {
+      setPurchaseResult(result.data);
+      if (result.data.status === 'completed') {
+        alert('Purchase successful', result.data.message || 'Your purchase has been completed.', null, { type: 'success' });
+      } else if (result.data.status === 'failed') {
+        alert('Purchase failed', result.data.message || 'The provider confirmed the purchase failed. Your wallet has been refunded.', null, { type: 'error' });
+      } else {
+        alert('Purchase processing', 'Your wallet payment is being checked with the provider. Do not submit this purchase again.', null, { type: 'info' });
+      }
+    } else {
+      setPurchaseResult(result?.pending ? {
+        status: 'pending',
+        transactionId: result.transactionId || null,
+        message: result.error,
+      } : null);
+      alert(result?.pending ? 'Previous purchase still pending' : 'Purchase not completed',
+        result?.error || 'We could not confirm the purchase. Check your transaction history before trying again.',
+        null, { type: result?.pending ? 'info' : 'error' });
+    }
+  };
+
+  const checkPurchaseStatus = async () => {
+    if (!purchaseResult?.transactionId) {
+      alert('Status unavailable', 'Open the transaction from your transaction history to check its latest status.', null, { type: 'info' });
+      return;
+    }
+    setStatusLoading(true);
+    const result = await fetchVtpassBillTransaction(purchaseResult.transactionId);
+    setStatusLoading(false);
+    if (!result?.ok) {
+      alert('Unable to check status', result?.error || 'Please try again shortly.', null, { type: 'error' });
+      return;
+    }
+    setPurchaseResult(result.data);
+    if (result.data?.status === 'completed') {
+      alert('Purchase successful', result.data.message || 'The provider confirmed your purchase.', null, { type: 'success' });
+    } else if (result.data?.status === 'failed') {
+      alert('Purchase failed', result.data.message || 'The provider confirmed failure and the wallet was refunded.', null, { type: 'error' });
+    } else {
+      alert('Still processing', 'The provider has not confirmed a final result yet. Do not submit another purchase.', null, { type: 'info' });
+    }
+  };
 
   const openContactPicker = async () => {
     try {
@@ -250,14 +345,75 @@ export default function AirtimeScreen({ navigation, route }) {
           </View>
         )}
 
-        <View style={[styles.disabledAction, { backgroundColor: theme.surfaceAlt, borderColor: theme.border }]}>
-          <Ionicons name="lock-closed-outline" size={17} color={theme.textMuted} />
-          <Text style={[styles.disabledActionText, { color: theme.textMuted }]}>
-            {activeTab === 'Data Bundle' && selectedPlan
-              ? 'Selected plan is preview-only. Payments are disabled.'
-              : 'Wallet purchases are disabled. No PIN or payment request will be sent.'}
-          </Text>
+        <View style={[styles.balanceCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <Text style={[styles.balanceLabel, { color: theme.textMuted }]}>Available wallet balance</Text>
+          <Text style={[styles.balanceValue, { color: theme.text }]}>{formatNaira(balance)}</Text>
         </View>
+
+        {purchaseResult && (
+          <View style={[styles.resultCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+            <View style={styles.resultHeader}>
+              <Ionicons
+                name={purchaseResult.status === 'completed' ? 'checkmark-circle' : purchaseResult.status === 'failed' ? 'close-circle' : 'time-outline'}
+                size={20}
+                color={purchaseResult.status === 'completed' ? theme.success : purchaseResult.status === 'failed' ? '#DC2626' : theme.primary}
+              />
+              <Text style={[styles.resultTitle, { color: theme.text }]}>
+                {purchaseResult.status === 'completed' ? 'Purchase completed' : purchaseResult.status === 'failed' ? 'Purchase failed' : 'Purchase pending'}
+              </Text>
+            </View>
+            <Text style={[styles.stateText, { color: theme.textMuted }]}>{purchaseResult.message || 'Transaction status is being confirmed.'}</Text>
+            {!!purchaseResult.reference && <Text style={[styles.referenceText, { color: theme.textMuted }]}>Reference: {purchaseResult.reference}</Text>}
+            {purchaseResult.status === 'pending' && !!purchaseResult.transactionId && (
+              <TouchableOpacity onPress={checkPurchaseStatus} disabled={statusLoading} style={[styles.statusButton, { borderColor: theme.primary }]}>
+                {statusLoading ? <ActivityIndicator color={theme.primary} /> : <Ionicons name="refresh" size={16} color={theme.primary} />}
+                <Text style={[styles.statusButtonText, { color: theme.primary }]}>Check transaction status</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        )}
+
+        <TouchableOpacity
+          onPress={openPurchaseConfirmation}
+          disabled={catalogueLoading || purchaseLoading || !serviceAvailable || !validPhone || !validAmount}
+          style={[styles.purchaseButton, { backgroundColor: theme.primary, opacity: catalogueLoading || purchaseLoading || !serviceAvailable || !validPhone || !validAmount ? 0.45 : 1 }]}
+          accessibilityRole="button"
+          accessibilityLabel={activeTab === 'Airtime' ? 'Continue to airtime payment' : 'Continue to data bundle payment'}>
+          {purchaseLoading ? <ActivityIndicator color="#fff" /> : <Ionicons name="lock-closed-outline" size={18} color="#fff" />}
+          <Text style={styles.purchaseButtonText}>Continue · {formatNaira(selectedAmount || 0)}</Text>
+        </TouchableOpacity>
+        <Text style={[styles.paymentFootnote, { color: theme.textMuted }]}>Your PIN is verified securely by ZannyPay. If the provider is still processing, your transaction remains pending until confirmed. Never retry a pending purchase.</Text>
+
+        <Modal visible={showPinModal} transparent animationType="fade" onRequestClose={() => { if (!purchaseLoading) { setShowPinModal(false); setPin(''); } }}>
+          <View style={styles.modalOverlay}>
+            <View style={[styles.pinModalCard, { backgroundColor: theme.surface }]}>
+              <View style={styles.pinModalIcon}><Ionicons name="shield-checkmark-outline" size={24} color={theme.primary} /></View>
+              <Text style={[styles.pinModalTitle, { color: theme.text }]}>Confirm mobile top-up</Text>
+              <Text style={[styles.pinModalSubtitle, { color: theme.textMuted }]}>
+                {activeTab} · {provider}{'\n'}{formatNaira(selectedAmount)} to {phone}
+              </Text>
+              <TextInput
+                style={[styles.pinInput, { backgroundColor: theme.surfaceAlt, borderColor: theme.border, color: theme.text }]}
+                placeholder="Enter transaction PIN"
+                placeholderTextColor={theme.textMuted}
+                keyboardType="number-pad"
+                secureTextEntry
+                maxLength={6}
+                value={pin}
+                onChangeText={(value) => setPin(value.replace(/[^0-9]/g, '').slice(0, 6))}
+                autoFocus
+                editable={!purchaseLoading}
+                textContentType="oneTimeCode"
+              />
+              <TouchableOpacity onPress={confirmPurchase} disabled={purchaseLoading || !/^[0-9]{4,6}$/.test(pin)} style={[styles.confirmButton, { backgroundColor: theme.primary, opacity: purchaseLoading || !/^[0-9]{4,6}$/.test(pin) ? 0.5 : 1 }]}>
+                {purchaseLoading ? <ActivityIndicator color="#fff" /> : <Text style={styles.confirmButtonText}>Confirm & Pay</Text>}
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.cancelButton} disabled={purchaseLoading} onPress={() => { setShowPinModal(false); setPin(''); }}>
+                <Text style={{ color: theme.textMuted, fontWeight: '700' }}>Cancel</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </Modal>
       </ScrollView>
     </SafeAreaView>
   );
@@ -296,6 +452,25 @@ const styles = StyleSheet.create({
   stateCard: { borderWidth: 1, borderRadius: 14, padding: 16, marginTop: 10 },
   stateTitle: { fontSize: 14, fontWeight: '800', marginBottom: 6 },
   stateText: { fontSize: 12, lineHeight: 18 },
-  disabledAction: { flexDirection: 'row', alignItems: 'center', gap: 9, borderWidth: 1, borderRadius: 14, padding: 14, marginTop: 22 },
-  disabledActionText: { flex: 1, fontSize: 12, lineHeight: 17, fontWeight: '600' },
+  balanceCard: { borderWidth: 1, borderRadius: 14, padding: 14, marginTop: 22 },
+  balanceLabel: { fontSize: 12, fontWeight: '600' },
+  balanceValue: { fontSize: 20, fontWeight: '800', marginTop: 5 },
+  purchaseButton: { minHeight: 54, borderRadius: 15, marginTop: 16, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
+  purchaseButtonText: { color: '#fff', fontSize: 15, fontWeight: '800' },
+  paymentFootnote: { fontSize: 11, lineHeight: 16, textAlign: 'center', marginTop: 10 },
+  resultCard: { borderWidth: 1, borderRadius: 14, padding: 15, marginTop: 16 },
+  resultHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
+  resultTitle: { fontSize: 14, fontWeight: '800' },
+  referenceText: { fontSize: 11, marginTop: 8 },
+  statusButton: { minHeight: 40, borderWidth: 1, borderRadius: 10, marginTop: 12, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  statusButtonText: { fontSize: 12, fontWeight: '800' },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.58)', alignItems: 'center', justifyContent: 'center', padding: 24 },
+  pinModalCard: { width: '100%', maxWidth: 420, borderRadius: 22, padding: 24, alignItems: 'stretch' },
+  pinModalIcon: { width: 48, height: 48, borderRadius: 24, alignSelf: 'center', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(16,185,129,0.12)', marginBottom: 12 },
+  pinModalTitle: { fontSize: 18, fontWeight: '800', textAlign: 'center' },
+  pinModalSubtitle: { fontSize: 13, lineHeight: 20, textAlign: 'center', marginTop: 8 },
+  pinInput: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 14, fontSize: 20, fontWeight: '700', textAlign: 'center', letterSpacing: 8, marginTop: 20 },
+  confirmButton: { minHeight: 50, borderRadius: 12, marginTop: 16, alignItems: 'center', justifyContent: 'center' },
+  confirmButtonText: { color: '#fff', fontSize: 14, fontWeight: '800' },
+  cancelButton: { minHeight: 42, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
 });
