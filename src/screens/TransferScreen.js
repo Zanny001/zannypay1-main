@@ -28,7 +28,7 @@ const QUICK_AMOUNTS = [500, 1000, 2000, 5000, 10000];
 export default function TransferScreen({ navigation, route }) {
   const { alert } = useAlert();
   const { theme } = useTheme();
-  const { balance, transferMoney, transactions, resolveRecipient, beneficiaries, fetchBeneficiaries } = useWallet();
+  const { balance, transferMoney, transactions, resolveRecipient, beneficiaries, fetchBeneficiaries, syncWallet } = useWallet();
 
   // 'bank' = external transfer, 'zanny' = internal ZannyPay-to-ZannyPay transfer
   const [tab, setTab] = useState('bank');
@@ -48,6 +48,8 @@ export default function TransferScreen({ navigation, route }) {
   const [showPinModal, setShowPinModal] = useState(false);
   const [successInfo, setSuccessInfo] = useState(null); // { message, txn } while the success modal is shown
   const [loading, setLoading] = useState(false);
+  const [pendingTransfer, setPendingTransfer] = useState(null);
+  const [checkingTransfer, setCheckingTransfer] = useState(false);
 
   const scrollRef = useRef(null);
   const amountInputRef = useRef(null);
@@ -284,6 +286,7 @@ export default function TransferScreen({ navigation, route }) {
     setPin('');
 
     if (res.pending) {
+      if (res.reference) setPendingTransfer({ reference: res.reference, message: res.message || 'Your bank transfer is still being confirmed.' });
       const referenceText = res.reference ? ` Reference: ${res.reference}.` : '';
       alert(
         'Transfer Processing',
@@ -301,6 +304,31 @@ export default function TransferScreen({ navigation, route }) {
     }
 
     setSuccessInfo({ message: `Sent ${formatCurrency(amount)} to ${resolvedRecipient?.name || account}.`, txn: res.txn });
+  };
+
+  const handleCheckPendingTransfer = async () => {
+    if (!pendingTransfer?.reference || checkingTransfer) return;
+    setCheckingTransfer(true);
+    try {
+      const result = await apiGet(`/wallet/transfer-status/${encodeURIComponent(pendingTransfer.reference)}`);
+      const status = String(result?.status || 'pending').toLowerCase();
+      if (status === 'completed' || status === 'success') {
+        await syncWallet();
+        setPendingTransfer(null);
+        alert('Transfer successful', 'Paystack has confirmed this transfer. Your transaction history has been refreshed.');
+      } else if (status === 'failed' || status === 'reversed') {
+        await syncWallet();
+        setPendingTransfer(null);
+        alert(status === 'reversed' ? 'Transfer reversed' : 'Transfer failed', 'Paystack has confirmed the final transfer status. Your wallet and transaction history have been refreshed.');
+      } else {
+        setPendingTransfer((current) => current ? { ...current, message: 'Paystack has not confirmed a final status yet. Do not submit this transfer again.' } : current);
+        alert('Transfer still processing', 'No final provider confirmation is available yet. Do not send the payment again; check the status later.');
+      }
+    } catch (error) {
+      alert('Unable to verify transfer', error.message || 'Transfer status could not be checked. Your existing transfer remains unchanged.');
+    } finally {
+      setCheckingTransfer(false);
+    }
   };
 
   const renderRecentItem = (item) => (
@@ -364,6 +392,26 @@ export default function TransferScreen({ navigation, route }) {
       </View>
 
       <ScrollView ref={scrollRef} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        {pendingTransfer ? (
+          <View style={[styles.pendingTransferCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+            <View style={styles.pendingTransferHeader}>
+              <Ionicons name="time-outline" size={20} color={theme.warning || theme.primary} />
+              <Text style={[styles.pendingTransferTitle, { color: theme.text }]}>Bank transfer awaiting confirmation</Text>
+            </View>
+            <Text style={[styles.pendingTransferMessage, { color: theme.textMuted }]}>{pendingTransfer.message}</Text>
+            <Text style={[styles.pendingTransferReference, { color: theme.textMuted }]}>Reference: {pendingTransfer.reference}</Text>
+            <TouchableOpacity
+              style={[styles.pendingTransferButton, { backgroundColor: theme.primary, opacity: checkingTransfer ? 0.65 : 1 }]}
+              onPress={handleCheckPendingTransfer}
+              disabled={checkingTransfer}
+              accessibilityRole="button"
+              accessibilityLabel="Check bank transfer status"
+            >
+              {checkingTransfer ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.pendingTransferButtonText}>Check transfer status</Text>}
+            </TouchableOpacity>
+          </View>
+        ) : null}
+
         <Text style={[styles.balanceText, { color: theme.textMuted }]}>
           Available: <Text style={{ color: theme.success, fontWeight: '800' }}>{formatCurrency(balance)}</Text>
         </Text>
@@ -633,6 +681,13 @@ const styles = StyleSheet.create({
   tabIndicator: { position: 'absolute', bottom: 0, width: '40%', height: 2, borderRadius: 1 },
 
   scroll: { padding: 24 },
+  pendingTransferCard: { borderWidth: 1, borderRadius: 16, padding: 16, marginBottom: 18 },
+  pendingTransferHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  pendingTransferTitle: { fontSize: 14, fontWeight: '800', flex: 1 },
+  pendingTransferMessage: { fontSize: 12, lineHeight: 18, marginTop: 8 },
+  pendingTransferReference: { fontSize: 11, marginTop: 6 },
+  pendingTransferButton: { minHeight: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginTop: 12, paddingHorizontal: 14 },
+  pendingTransferButtonText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
   balanceText: { textAlign: 'center', fontSize: 14, marginBottom: 20, fontWeight: '600' },
   label: { fontSize: 13, fontWeight: '700', marginBottom: 10, marginTop: 20 },
   quickAmountRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
