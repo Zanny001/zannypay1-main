@@ -259,7 +259,7 @@ export default function TransferScreen({ navigation, route }) {
   };
 
   const handleInitiateTransfer = () => {
-    if (pendingTransfer) {
+    if (pendingTransfer && !pendingTransfer.notFound) {
       alert('Transfer awaiting confirmation', 'Check the existing bank transfer status before starting another payment.');
       return;
     }
@@ -339,7 +339,8 @@ export default function TransferScreen({ navigation, route }) {
       } else if (status === 'not_found') {
         setPendingTransfer((current) => current ? {
           ...current,
-          message: 'The server has not recorded this attempt yet. If you retry, use the exact same bank, account, amount and note so ZannyPay reuses the original recovery key.',
+          notFound: true,
+          message: 'The server has not recorded this attempt yet. You may retry only the exact same bank, account, amount and note so ZannyPay reuses the original recovery key.',
         } : current);
         alert('Transfer not yet recorded', 'No payout record exists yet. You may retry only the exact same transfer details; the original recovery key will be reused. Do not create a different payout.');
       } else {
