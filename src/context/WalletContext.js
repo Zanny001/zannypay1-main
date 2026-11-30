@@ -26,6 +26,42 @@ const STORAGE_KEYS = {
 
 const STARTING_BALANCE = 0;
 
+// A non-secret marker prevents a failed browser logout request from silently
+// restoring the still-valid HttpOnly session after a reload. If browser
+// storage is unavailable, session restoration fails closed.
+const WEB_LOGOUT_PENDING_KEY = 'zannypay:webLogoutPending';
+
+function hasPendingWebLogout() {
+  try {
+    const storage = globalThis.localStorage;
+    return !storage || storage.getItem(WEB_LOGOUT_PENDING_KEY) === '1';
+  } catch {
+    return true;
+  }
+}
+
+function markWebLogoutPending() {
+  try {
+    const storage = globalThis.localStorage;
+    if (!storage) return false;
+    storage.setItem(WEB_LOGOUT_PENDING_KEY, '1');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function clearWebLogoutPending() {
+  try {
+    const storage = globalThis.localStorage;
+    if (!storage) return false;
+    storage.removeItem(WEB_LOGOUT_PENDING_KEY);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // Pending payout recovery metadata contains recipient/account details. Keep it
 // in the platform's encrypted secure storage on native devices, never in
 // AsyncStorage or browser localStorage.
@@ -251,13 +287,12 @@ export function WalletProvider({ children }) {
           setLoan(null);
           setToken(null);
 
-          const session = await apiGet('/auth/web/session');
-          if (session?.authenticated && session.user) {
-            setUser(session.user);
-            await saveJSON(STORAGE_KEYS.USER, session.user);
-            setIsAuthenticated(true);
-            await syncWallet();
-          } else {
+          if (hasPendingWebLogout()) {
+            // Retry server-side revocation before allowing any session restore.
+            // If this request fails, the pending marker remains and this boot
+            // stays logged out (the surrounding catch path fails closed).
+            await apiPost('/auth/web/logout', {});
+            clearWebLogoutPending();
             setIsAuthenticated(false);
             localInvoicesRef.current = [];
             await Promise.all([
@@ -268,6 +303,25 @@ export function WalletProvider({ children }) {
               saveJSON(STORAGE_KEYS.LOAN, null),
               saveJSON(STORAGE_KEYS.LOCAL_INVOICES, []),
             ]);
+          } else {
+            const session = await apiGet('/auth/web/session');
+            if (session?.authenticated && session.user) {
+              setUser(session.user);
+              await saveJSON(STORAGE_KEYS.USER, session.user);
+              setIsAuthenticated(true);
+              await syncWallet();
+            } else {
+              setIsAuthenticated(false);
+              localInvoicesRef.current = [];
+              await Promise.all([
+                saveJSON(STORAGE_KEYS.USER, null),
+                saveJSON(STORAGE_KEYS.BALANCE, STARTING_BALANCE),
+                saveJSON(STORAGE_KEYS.TXNS, []),
+                saveJSON(STORAGE_KEYS.SAVINGS_GOALS, []),
+                saveJSON(STORAGE_KEYS.LOAN, null),
+                saveJSON(STORAGE_KEYS.LOCAL_INVOICES, []),
+              ]);
+            }
           }
         } else {
           setUser(savedUser);
@@ -400,10 +454,14 @@ export function WalletProvider({ children }) {
 
   const logout = useCallback(async () => {
     if (Platform.OS === 'web') {
+      // Persist a non-secret logout marker before the request. If the network
+      // fails, a reload must retry revocation instead of restoring this cookie.
+      markWebLogoutPending();
       try {
         await apiPost('/auth/web/logout', {});
+        clearWebLogoutPending();
       } catch (error) {
-        console.error('Browser session revocation failed:', error.message);
+        console.error('Browser session revocation failed; session restore is blocked until retry:', error.message);
       }
     }
     setIsAuthenticated(false);
