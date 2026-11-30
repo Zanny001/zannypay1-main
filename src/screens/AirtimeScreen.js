@@ -120,6 +120,8 @@ export default function AirtimeScreen({ navigation, route }) {
 
   const normalizedPhone = phone.replace(/[^0-9]/g, '');
   const validPhone = normalizedPhone.length >= 10 && normalizedPhone.length <= 15;
+  const validAirtimeAmount = Number(amount) >= airtimeBounds.min &&
+    Number(amount) <= airtimeBounds.max && Number(amount) > 0;
   const selectedAmount = Number(amount);
   const validAmount = Number.isFinite(selectedAmount) && selectedAmount >= 1 &&
     (activeTab === 'Airtime' ? validAirtimeAmount : Boolean(selectedPlan));
@@ -244,8 +246,6 @@ export default function AirtimeScreen({ navigation, route }) {
   };
 
   const serviceAvailable = Boolean(selectedService);
-  const validAirtimeAmount = Number(amount) >= airtimeBounds.min &&
-    Number(amount) <= airtimeBounds.max && Number(amount) > 0;
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
