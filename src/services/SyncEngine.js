@@ -92,6 +92,18 @@ export const SyncEngine = {
     }
   },
 
+  // Old browser builds may have persisted requests in AsyncStorage/localStorage.
+  // Clear them on secure-session startup; browser requests are never queued.
+  clear: async () => {
+    try {
+      await withQueueMutation(async () => {
+        await AsyncStorage.removeItem(QUEUE_KEY);
+      });
+    } catch (error) {
+      console.error('[SyncEngine] Failed to clear queued browser requests', error);
+    }
+  },
+
   processQueue: (retryHandler) => {
     if (inFlight) return inFlight;
     inFlight = runQueue(retryHandler)
