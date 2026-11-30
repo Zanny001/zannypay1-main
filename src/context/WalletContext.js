@@ -509,7 +509,12 @@ export function WalletProvider({ children }) {
         transferAttemptRef.current = null;
         await saveSecureJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
         await syncWallet();
-        return { ok: false, error: res?.message || 'The bank transfer failed and the wallet funds have been returned.' };
+        return {
+          ok: false,
+          terminal: true,
+          status: 'failed',
+          error: res?.message || 'The bank transfer failed and the wallet funds have been returned.',
+        };
       }
 
       if (res?.success) {
@@ -537,12 +542,19 @@ export function WalletProvider({ children }) {
         return { ok: false, error: err.message || 'Transfer was rejected.' };
       }
 
-      // Preserve the exact idempotency key after network/timeout errors. A
-      // retry with unchanged details will recover the original server result.
+      // Preserve the exact idempotency key after network/timeout errors.
+      // Surface the unresolved attempt immediately so a user cannot start a
+      // different payout while the server/provider result is uncertain.
+      const attempt = transferAttemptRef.current || await loadTransferAttempt();
+      if (attempt) transferAttemptRef.current = attempt;
       return {
         ok: false,
         uncertain: true,
-        error: err.message || 'Transfer status could not be confirmed. Retry the same transfer details; do not create a new one.',
+        pending: true,
+        reference: attempt?.reference || null,
+        recoveryKey: attempt?.key || null,
+        message: err.message || 'Transfer status could not be confirmed. Check the existing attempt; do not create a new payout.',
+        error: err.message || 'Transfer status could not be confirmed. Check the existing attempt; do not create a new payout.',
       };
     }
   }, [syncWallet, user?.id]);
