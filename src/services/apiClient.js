@@ -194,7 +194,10 @@ const apiWrite = async (method, endpoint, payload, fallbackConfig, isRetry) => {
       error.message.includes('Failed to fetch')
     ) {
       const canPersistForRetry =
-        !isRetry && !NEVER_QUEUE_FINANCIAL_ENDPOINTS.has(endpoint) && !NEVER_QUEUE_SENSITIVE_ENDPOINTS.has(endpoint);
+        Platform.OS !== 'web' &&
+        !isRetry &&
+        !NEVER_QUEUE_FINANCIAL_ENDPOINTS.has(endpoint) &&
+        !NEVER_QUEUE_SENSITIVE_ENDPOINTS.has(endpoint);
       if (canPersistForRetry) {
         await SyncEngine.enqueue(`${method}_RETRY`, {
           method,
