@@ -131,4 +131,29 @@ describe('web logout intent persistence', () => {
 
     expect(clearWebLogoutPending()).toBe(false);
   });
+
+  it('does not allow a fresh login when no persistence channel is writable', () => {
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: null,
+    });
+    Object.defineProperty(globalThis, 'document', {
+      configurable: true,
+      value: { get cookie() { return ''; }, set cookie(_value) {} },
+    });
+
+    expect(clearWebLogoutPending()).toBe(false);
+  });
+
+  it('fails closed when the localStorage getter itself throws', () => {
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new Error('storage access blocked');
+      },
+    });
+
+    expect(hasPendingWebLogout()).toBe(true);
+    expect(clearWebLogoutPending()).toBe(false);
+  });
 });
