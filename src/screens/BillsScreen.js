@@ -55,6 +55,16 @@ export default function BillsScreen({ navigation, route }) {
   const activeCategory = CATEGORIES.find((item) => item.key === category);
   const fixedPrice = plan ? isFixed(plan) : false;
   const selectedAmount = Number(fixedPrice ? plan?.variation_amount : amount);
+  const amountBounds = useMemo(() => ({
+    min: Number(service?.minimum ?? service?.minimium_amount ?? service?.minimum_amount),
+    max: Number(service?.maximum ?? service?.maximum_amount),
+  }), [service]);
+  const flexibleAmountWithinBounds = Number.isFinite(amountBounds.min) &&
+    Number.isFinite(amountBounds.max) &&
+    amountBounds.min > 0 &&
+    amountBounds.max >= amountBounds.min &&
+    selectedAmount >= amountBounds.min &&
+    selectedAmount <= amountBounds.max;
   const verificationRequired = needsVerification(service?.serviceID);
   const canVerify = Boolean(service?.serviceID && billersCode.trim().length >= 3 && (!/electric/i.test(service.serviceID) || customerType));
 
@@ -129,11 +139,12 @@ export default function BillsScreen({ navigation, route }) {
 
   const canContinue = useMemo(() => {
     const codeValid = billersCode.trim().length >= 3 && billersCode.trim().length <= 64;
-    const amountValid = Number.isFinite(selectedAmount) && selectedAmount > 0;
+    const amountValid = Number.isFinite(selectedAmount) && selectedAmount > 0 &&
+      (fixedPrice || flexibleAmountWithinBounds);
     const planValid = Boolean(plan?.variation_code);
     const verifyValid = !verificationRequired || Boolean(verifiedCustomer);
     return Boolean(service?.serviceID && codeValid && amountValid && planValid && verifyValid && selectedAmount <= Number(balance || 0));
-  }, [service, billersCode, selectedAmount, plan, verificationRequired, verifiedCustomer, balance]);
+  }, [service, billersCode, selectedAmount, plan, fixedPrice, flexibleAmountWithinBounds, verificationRequired, verifiedCustomer, balance]);
 
   const verifyCustomer = async () => {
     if (!canVerify) {
@@ -380,6 +391,11 @@ export default function BillsScreen({ navigation, route }) {
               <>
                 <Text style={[styles.fieldLabel, { color: theme.textMuted }]}>Amount (₦)</Text>
                 <TextInput value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="Enter amount" placeholderTextColor={theme.textMuted} style={[styles.input, { backgroundColor: theme.surface, borderColor: theme.border, color: theme.text }]} />
+                <Text style={[styles.bodyText, { color: theme.textMuted, marginTop: 6 }]}>
+                  {Number.isFinite(amountBounds.min) && Number.isFinite(amountBounds.max) && amountBounds.min > 0 && amountBounds.max >= amountBounds.min
+                    ? `Allowed amount: ${money(amountBounds.min)} – ${money(amountBounds.max)}`
+                    : 'This provider has not published a valid amount range. This product cannot be purchased until its limits are available.'}
+                </Text>
               </>
             )}
             <Text style={[styles.fieldLabel, { color: theme.textMuted }]}>Contact phone (optional)</Text>
