@@ -407,6 +407,7 @@ export function WalletProvider({ children }) {
           ok: false,
           pending: true,
           reference: attempt.reference || null,
+          recoveryKey: attempt.key,
           error: 'A previous transfer is still awaiting confirmation. Check or retry that exact transfer before starting another one.',
         };
       }
