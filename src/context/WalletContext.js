@@ -445,6 +445,7 @@ export function WalletProvider({ children }) {
           ok: true,
           pending: true,
           reference: res.reference || attempt.reference || null,
+          recoveryKey: attempt.key,
           transactionId: res.transactionId || null,
           message: res.message || 'Your transfer is being confirmed. Do not submit it again.',
         };
