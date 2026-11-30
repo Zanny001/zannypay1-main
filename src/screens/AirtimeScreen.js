@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import * as Contacts from 'expo-contacts';
-import { View, Text, StyleSheet, TouchableOpacity, TextInput, ScrollView, ActivityIndicator, Modal } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, TextInput, ScrollView, ActivityIndicator, Modal, Share } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
@@ -245,6 +246,38 @@ export default function AirtimeScreen({ navigation, route }) {
     return Number.isFinite(number) ? '₦' + number.toLocaleString('en-NG', { maximumFractionDigits: 2 }) : '—';
   };
 
+  const shareReceipt = async () => {
+    if (!purchaseResult) return;
+    const statusLabel = purchaseResult.status === 'completed' ? 'Completed' : purchaseResult.status === 'failed' ? 'Failed' : 'Pending';
+    const receiptText = [
+      'ZannyPay · Transaction receipt',
+      `Status: ${statusLabel}`,
+      `Service: ${purchaseResult.product || `${provider} ${activeTab}`}`,
+      `Amount: ${formatNaira(purchaseResult.amount ?? selectedAmount)}`,
+      `Recipient: ${purchaseResult.customer || `••••${normalizedPhone.slice(-4)}`}`,
+      purchaseResult.reference ? `Reference: ${purchaseResult.reference}` : null,
+      purchaseResult.providerTransactionId ? `Provider transaction: ${purchaseResult.providerTransactionId}` : null,
+      purchaseResult.createdAt ? `Date: ${new Date(purchaseResult.createdAt).toLocaleString('en-NG')}` : null,
+      purchaseResult.message || null,
+      'This receipt reflects the latest status confirmed by ZannyPay.'
+    ].filter(Boolean).join('\\n');
+    try {
+      await Share.share({ message: receiptText, title: 'ZannyPay transaction receipt' });
+    } catch {
+      alert('Unable to share receipt', 'Please try again or copy the transaction reference.', null, { type: 'error' });
+    }
+  };
+
+  const copyPurchasedCode = async () => {
+    if (!purchaseResult?.purchasedCode) return;
+    try {
+      await Clipboard.setStringAsync(String(purchaseResult.purchasedCode));
+      alert('Code copied', 'Your provider code has been copied to the clipboard.', null, { type: 'success' });
+    } catch {
+      alert('Unable to copy code', 'Please select and copy the code manually.', null, { type: 'error' });
+    }
+  };
+
   const serviceAvailable = Boolean(selectedService);
 
   return (
@@ -375,7 +408,50 @@ export default function AirtimeScreen({ navigation, route }) {
               </Text>
             </View>
             <Text style={[styles.stateText, { color: theme.textMuted }]}>{purchaseResult.message || 'Transaction status is being confirmed.'}</Text>
-            {!!purchaseResult.reference && <Text style={[styles.referenceText, { color: theme.textMuted }]}>Reference: {purchaseResult.reference}</Text>}
+            <View style={[styles.receiptDetails, { borderTopColor: theme.border }]}>
+              <View style={styles.receiptRow}>
+                <Text style={[styles.receiptLabel, { color: theme.textMuted }]}>Amount</Text>
+                <Text style={[styles.receiptValue, { color: theme.text }]}>{formatNaira(purchaseResult.amount ?? selectedAmount)}</Text>
+              </View>
+              <View style={styles.receiptRow}>
+                <Text style={[styles.receiptLabel, { color: theme.textMuted }]}>Recipient</Text>
+                <Text style={[styles.receiptValue, { color: theme.text }]}>{purchaseResult.customer || `••••${normalizedPhone.slice(-4)}`}</Text>
+              </View>
+              {!!purchaseResult.reference && (
+                <View style={styles.receiptRow}>
+                  <Text style={[styles.receiptLabel, { color: theme.textMuted }]}>Reference</Text>
+                  <Text selectable style={[styles.receiptValue, { color: theme.text }]}>{purchaseResult.reference}</Text>
+                </View>
+              )}
+              {!!purchaseResult.providerTransactionId && (
+                <View style={styles.receiptRow}>
+                  <Text style={[styles.receiptLabel, { color: theme.textMuted }]}>Provider ID</Text>
+                  <Text selectable style={[styles.receiptValue, { color: theme.text }]}>{purchaseResult.providerTransactionId}</Text>
+                </View>
+              )}
+              {!!purchaseResult.createdAt && (
+                <View style={styles.receiptRow}>
+                  <Text style={[styles.receiptLabel, { color: theme.textMuted }]}>Date</Text>
+                  <Text style={[styles.receiptValue, { color: theme.text }]}>{new Date(purchaseResult.createdAt).toLocaleString('en-NG')}</Text>
+                </View>
+              )}
+            </View>
+            {!!purchaseResult.purchasedCode && (
+              <View style={[styles.codeCard, { backgroundColor: theme.surfaceAlt }]}>
+                <Text style={[styles.receiptLabel, { color: theme.textMuted }]}>Provider code / token</Text>
+                <Text selectable style={[styles.receiptValue, { color: theme.text, marginTop: 6 }]}>{purchaseResult.purchasedCode}</Text>
+                <TouchableOpacity onPress={copyPurchasedCode} style={styles.copyCodeButton}>
+                  <Ionicons name="copy-outline" size={15} color={theme.primary} />
+                  <Text style={[styles.statusButtonText, { color: theme.primary }]}>Copy code</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+            <TouchableOpacity onPress={shareReceipt} style={[styles.statusButton, { borderColor: theme.primary }]}>
+              <Ionicons name="share-outline" size={16} color={theme.primary} />
+              <Text style={[styles.statusButtonText, { color: theme.primary }]}>
+                {purchaseResult.status === 'completed' || purchaseResult.status === 'failed' ? 'Share receipt' : 'Share transaction details'}
+              </Text>
+            </TouchableOpacity>
             {purchaseResult.status === 'pending' && !!purchaseResult.transactionId && (
               <TouchableOpacity onPress={checkPurchaseStatus} disabled={statusLoading} style={[styles.statusButton, { borderColor: theme.primary }]}>
                 {statusLoading ? <ActivityIndicator color={theme.primary} /> : <Ionicons name="refresh" size={16} color={theme.primary} />}
@@ -484,6 +560,12 @@ const styles = StyleSheet.create({
   resultHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
   resultTitle: { fontSize: 14, fontWeight: '800' },
   referenceText: { fontSize: 11, marginTop: 8 },
+  receiptDetails: { borderTopWidth: StyleSheet.hairlineWidth, marginTop: 12, paddingTop: 10, gap: 9 },
+  receiptRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 14 },
+  receiptLabel: { fontSize: 11, fontWeight: '600' },
+  receiptValue: { flex: 1, fontSize: 12, fontWeight: '700', textAlign: 'right' },
+  codeCard: { borderRadius: 12, padding: 12, marginTop: 12 },
+  copyCodeButton: { flexDirection: 'row', alignItems: 'center', gap: 7, alignSelf: 'flex-start', marginTop: 10 },
   statusButton: { minHeight: 40, borderWidth: 1, borderRadius: 10, marginTop: 12, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   statusButtonText: { fontSize: 12, fontWeight: '800' },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.58)', alignItems: 'center', justifyContent: 'center', padding: 24 },
