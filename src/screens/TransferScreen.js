@@ -28,7 +28,7 @@ const QUICK_AMOUNTS = [500, 1000, 2000, 5000, 10000];
 export default function TransferScreen({ navigation, route }) {
   const { alert } = useAlert();
   const { theme } = useTheme();
-  const { balance, transferMoney, transactions, resolveRecipient, beneficiaries, fetchBeneficiaries, syncWallet } = useWallet();
+  const { balance, transferMoney, getPendingTransferAttempt, verifyPendingTransfer, transactions, resolveRecipient, beneficiaries, fetchBeneficiaries } = useWallet();
 
   // 'bank' = external transfer, 'zanny' = internal ZannyPay-to-ZannyPay transfer
   const [tab, setTab] = useState('bank');
@@ -72,8 +72,20 @@ export default function TransferScreen({ navigation, route }) {
 
   useFocusEffect(
     useCallback(() => {
+      let active = true;
       fetchBeneficiaries();
-    }, [fetchBeneficiaries])
+      getPendingTransferAttempt().then((attempt) => {
+        if (active && attempt?.reference) {
+          setPendingTransfer((current) => current || {
+            reference: attempt.reference,
+            message: 'A previous bank transfer is awaiting confirmation. Check its status before starting another transfer.',
+          });
+        }
+      }).catch(() => {
+        // Keep the transfer form available if local recovery data is unavailable.
+      });
+      return () => { active = false; };
+    }, [fetchBeneficiaries, getPendingTransferAttempt])
   );
 
   const recentTransfers = useMemo(() => {
@@ -310,14 +322,13 @@ export default function TransferScreen({ navigation, route }) {
     if (!pendingTransfer?.reference || checkingTransfer) return;
     setCheckingTransfer(true);
     try {
-      const result = await apiGet(`/wallet/transfer-status/${encodeURIComponent(pendingTransfer.reference)}`);
-      const status = String(result?.status || 'pending').toLowerCase();
+      const result = await verifyPendingTransfer(pendingTransfer.reference);
+      if (!result.ok) throw new Error(result.error || 'Transfer status could not be checked.');
+      const status = result.status;
       if (status === 'completed' || status === 'success') {
-        await syncWallet();
         setPendingTransfer(null);
         alert('Transfer successful', 'Paystack has confirmed this transfer. Your transaction history has been refreshed.');
       } else if (status === 'failed' || status === 'reversed') {
-        await syncWallet();
         setPendingTransfer(null);
         alert(status === 'reversed' ? 'Transfer reversed' : 'Transfer failed', 'Paystack has confirmed the final transfer status. Your wallet and transaction history have been refreshed.');
       } else {
