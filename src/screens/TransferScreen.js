@@ -75,7 +75,7 @@ export default function TransferScreen({ navigation, route }) {
       let active = true;
       fetchBeneficiaries();
       getPendingTransferAttempt().then((attempt) => {
-        if (active && attempt?.reference) {
+        if (active && (attempt?.reference || attempt?.key)) {
           setPendingTransfer((current) => current || {
             reference: attempt.reference || null,
             key: attempt.key,
@@ -332,6 +332,12 @@ export default function TransferScreen({ navigation, route }) {
       } else if (status === 'failed' || status === 'reversed') {
         setPendingTransfer(null);
         alert(status === 'reversed' ? 'Transfer reversed' : 'Transfer failed', 'Paystack has confirmed the final transfer status. Your wallet and transaction history have been refreshed.');
+      } else if (status === 'not_found') {
+        setPendingTransfer((current) => current ? {
+          ...current,
+          message: 'The server has not recorded this attempt yet. If you retry, use the exact same bank, account, amount and note so ZannyPay reuses the original recovery key.',
+        } : current);
+        alert('Transfer not yet recorded', 'No payout record exists yet. You may retry only the exact same transfer details; the original recovery key will be reused. Do not create a different payout.');
       } else {
         setPendingTransfer((current) => current ? { ...current, message: 'Paystack has not confirmed a final status yet. Do not submit this transfer again.' } : current);
         alert('Transfer still processing', 'No final provider confirmation is available yet. Do not send the payment again; check the status later.');
