@@ -495,6 +495,15 @@ export function WalletProvider({ children }) {
   // VTpass bill services are called directly through authenticated backend
   // endpoints. Sensitive biller identifiers and transaction PINs are never
   // written to the offline retry queue.
+  const fetchVtpassBillStatus = useCallback(async () => {
+    try {
+      const res = await apiGet('/wallet/bill-payment-status');
+      return { ok: true, enabled: res?.enabled === true, environment: res?.environment || 'sandbox' };
+    } catch (err) {
+      return { ok: false, enabled: false, error: err.message };
+    }
+  }, []);
+
   const fetchVtpassServices = useCallback(async (identifier) => {
     try {
       const res = await apiGet(`/wallet/bill-services?identifier=${encodeURIComponent(identifier)}`);
@@ -1246,7 +1255,7 @@ export function WalletProvider({ children }) {
   const value = {
     loading, onboarded, completeOnboarding, user, isAuthenticated, token,
     signup, login, logout, loginWithBiometricToken, balance, transactions,
-    transferMoney, payBill, buyAirtime, fetchVtpassServices, fetchVtpassVariations, verifyVtpassCustomer, purchaseVtpassBill, fetchVtpassBillTransaction, fundWallet, verifyFunding, getPendingFundingAttempt, syncWallet, recordInvoice,
+    transferMoney, payBill, buyAirtime, fetchVtpassBillStatus, fetchVtpassServices, fetchVtpassVariations, verifyVtpassCustomer, purchaseVtpassBill, fetchVtpassBillTransaction, fundWallet, verifyFunding, getPendingFundingAttempt, syncWallet, recordInvoice,
     savingsGoals, createSavingsGoal, depositToSavings, withdrawFromSavings, savingsApy, lastInterestEarned,
     loan, creditLimit, requestLoan, repayLoan,
     isBalanceHidden, toggleBalanceHidden,
