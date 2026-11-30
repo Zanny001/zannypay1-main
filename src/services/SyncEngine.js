@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
 
 const QUEUE_KEY = '@zannypay_sync_queue';
 
@@ -60,6 +61,7 @@ export const SyncEngine = {
   // Returns the generated id so a completed USSD fallback can cancel its
   // matching queued retry and avoid sending the same transaction twice.
   enqueue: async (actionType, payload) => {
+    if (Platform.OS === 'web') return null;
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     try {
       await withQueueMutation(async () => {
@@ -92,7 +94,20 @@ export const SyncEngine = {
     }
   },
 
+  // Old browser builds may have persisted requests in AsyncStorage/localStorage.
+  // Clear them on secure-session startup; browser requests are never queued.
+  clear: async () => {
+    try {
+      await withQueueMutation(async () => {
+        await AsyncStorage.removeItem(QUEUE_KEY);
+      });
+    } catch (error) {
+      console.error('[SyncEngine] Failed to clear queued browser requests', error);
+    }
+  },
+
   processQueue: (retryHandler) => {
+    if (Platform.OS === 'web') return Promise.resolve();
     if (inFlight) return inFlight;
     inFlight = runQueue(retryHandler)
       .catch((error) => {
