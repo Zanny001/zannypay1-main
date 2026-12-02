@@ -23,6 +23,9 @@ export default function TransactionRow({ txn }) {
     reversed: theme.warning,
     refunded: theme.info,
   }[status];
+  const amountPrefix = status === 'completed' || status === 'pending' || (status === 'refunded' && isCredit)
+    ? (isCredit ? '+' : '-')
+    : '';
 
   return (
     <PressableScale
@@ -43,7 +46,7 @@ export default function TransactionRow({ txn }) {
         <View style={styles.metaRow}><Text style={[styles.date, { color: theme.textMuted }]}>{formatDate(transactionTimestamp)}</Text><View style={[styles.statusPill, { backgroundColor: `${statusColor}18` }]}><View style={[styles.statusDot, { backgroundColor: statusColor }]} /><Text style={[styles.statusText, { color: statusColor }]}>{statusLabel}</Text></View></View>
       </View>
       <Text style={[styles.amount, { color: isInvoice ? '#00D2FF' : isCredit ? theme.success : theme.text }]}>
-        {isInvoice ? '' : isCredit ? '+' : '-'}{formatCurrency(txn.amount)}
+        {isInvoice ? '' : amountPrefix}{formatCurrency(txn.amount)}
       </Text>
     </PressableScale>
   );
