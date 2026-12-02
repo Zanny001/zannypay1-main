@@ -5,6 +5,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useWallet } from '../context/WalletContext';
 import { formatCurrency } from '../utils/format';
 import TransactionRow from '../components/TransactionRow';
+import { isCompletedTransaction, normalizeTransactionStatus } from '../utils/transactionStatus';
 
 const CATEGORY_FILTERS = ['All Categories', 'Transfers', 'Bills & Utilities', 'Savings', 'Flexi Credit', 'Funding', 'Invoices'];
 
@@ -52,12 +53,20 @@ export default function HistoryScreen({ navigation }) {
   const totals = useMemo(() => {
     return filtered.reduce(
       (acc, t) => {
-        const amt = Math.abs(parseFloat(t.amount)) || 0;
+        const amt = Math.abs(Number(t.amount) || 0);
+        const status = normalizeTransactionStatus(t.status);
+        if (status === 'pending') {
+          acc.pending += amt;
+          acc.pendingCount += 1;
+          return acc;
+        }
+        // Failed, reversed and refunded entries are not settled cash flow.
+        if (!isCompletedTransaction(t)) return acc;
         if (t.type === 'credit') acc.in += amt;
         else if (t.type === 'debit') acc.out += amt;
         return acc;
       },
-      { in: 0, out: 0 }
+      { in: 0, out: 0, pending: 0, pendingCount: 0 }
     );
   }, [filtered]);
 
@@ -81,8 +90,11 @@ export default function HistoryScreen({ navigation }) {
         <Text style={[styles.metricsLabel, { color: theme.textMuted }]}>
           In <Text style={[styles.metricsValue, { color: theme.success }]}>{formatCurrency(totals.in)}</Text>
         </Text>
-        <Text style={[styles.metricsLabel, { color: theme.textMuted, marginLeft: 16 }]}>
+        <Text style={[styles.metricsLabel, { color: theme.textMuted, marginLeft: 14 }]}>
           Out <Text style={[styles.metricsValue, { color: theme.danger }]}>{formatCurrency(totals.out)}</Text>
+        </Text>
+        <Text style={[styles.metricsLabel, { color: theme.textMuted, marginLeft: 14 }]}>
+          Pending <Text style={[styles.metricsValue, { color: theme.warning }]}>{formatCurrency(totals.pending)}</Text>
         </Text>
       </View>
 
