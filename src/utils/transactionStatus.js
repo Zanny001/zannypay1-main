@@ -12,7 +12,7 @@ export function normalizeTransactionStatus(rawStatus) {
   const value = String(rawStatus ?? 'pending')
     .trim()
     .toLowerCase()
-    .replace(/[\\s_-]+/g, ' ');
+    .replace(/[\s_-]+/g, ' ');
   if (!value) return 'pending';
   for (const [status, aliases] of Object.entries(STATUS_ALIASES)) {
     if (aliases.includes(value)) return status;
