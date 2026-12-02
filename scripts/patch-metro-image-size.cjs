@@ -11,21 +11,21 @@ const metroAssetsPath = path.join(
 
 if (!fs.existsSync(metroAssetsPath)) {
   throw new Error(
-    'Metro Assets.js was not found; cannot apply the image-size Buffer compatibility patch safely.',
+    'Metro Assets.js was not found; cannot apply the image-size compatibility patch safely.',
   );
 }
 
 let source = fs.readFileSync(metroAssetsPath, 'utf8');
 const helper = `
 function getImageSizeFromInput(input) {
-  // Metro reads image assets as Node Buffers. image-size v2 uses DataView
-  // and TextDecoder, both of which need the underlying ArrayBuffer rather
-  // than the Buffer/Uint8Array wrapper.
-  if (ArrayBuffer.isView(input)) {
-    const { buffer, byteOffset, byteLength } = input;
+  // Metro passes both filesystem paths and Node Buffers. image-size v2
+  // consumes byte buffers/ArrayBuffers, not Metro's legacy path-string input.
+  const bytes = typeof input === 'string' ? fs.readFileSync(input) : input;
+  if (ArrayBuffer.isView(bytes)) {
+    const { buffer, byteOffset, byteLength } = bytes;
     return getImageSize(buffer.slice(byteOffset, byteOffset + byteLength));
   }
-  return getImageSize(input);
+  return getImageSize(bytes);
 }
 `;
 
