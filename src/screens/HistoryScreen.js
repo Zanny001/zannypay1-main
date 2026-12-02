@@ -158,7 +158,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, marginBottom: 10 },
   backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'center', borderRadius: 20 },
   title: { fontSize: 20, fontWeight: '800' },
-  flowMetrics: { flexDirection: 'row', paddingHorizontal: 20, marginBottom: 14 },
+  flowMetrics: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 20, marginBottom: 14, rowGap: 6 },
   metricsLabel: { fontSize: 12 },
   metricsValue: { fontWeight: '700' },
   filterContainer: { flexDirection: 'row', paddingHorizontal: 20, marginBottom: 16, gap: 10 },
