@@ -30,3 +30,22 @@ export const TRANSACTION_STATUS_LABELS = {
 
 export const isCompletedTransaction = (transaction) =>
   normalizeTransactionStatus(transaction?.status) === 'completed';
+
+export function summarizeTransactionFlow(transactions = []) {
+  return (Array.isArray(transactions) ? transactions : []).reduce(
+    (totals, transaction) => {
+      const amount = Math.abs(Number(transaction?.amount) || 0);
+      const status = normalizeTransactionStatus(transaction?.status);
+      if (status === 'pending') {
+        totals.pending += amount;
+        totals.pendingCount += 1;
+        return totals;
+      }
+      if (status !== 'completed') return totals;
+      if (transaction?.type === 'credit') totals.in += amount;
+      else if (transaction?.type === 'debit') totals.out += amount;
+      return totals;
+    },
+    { in: 0, out: 0, pending: 0, pendingCount: 0 },
+  );
+}
