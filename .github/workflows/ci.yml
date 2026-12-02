@@ -12,8 +12,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22.23.2
       - run: npm install
+      - name: Inspect image parser dependency tree
+        run: npm ls image-size --all
+      - name: Fail on high or critical dependency advisories
+        run: npm audit --audit-level=high --fetch-timeout=60000 --fetch-retries=1
       - name: Capture dependency audit report
         if: always()
         run: npm audit --json > npm-audit.json || true
@@ -25,6 +29,9 @@ jobs:
           if-no-files-found: ignore
       - run: npm test -- --runInBand
       - name: Validate Android Expo bundle
+        env:
+          EXPO_DEBUG: '1'
+          NODE_OPTIONS: '--trace-uncaught'
         run: npx expo export --platform android
       - name: Validate web browser bundle
         run: npx expo export --platform web
