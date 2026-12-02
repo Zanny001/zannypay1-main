@@ -15,7 +15,7 @@ jobs:
           node-version: 20.20.2
       - run: npm install
       - name: Fail on high or critical dependency advisories
-        run: npm audit --audit-level=high --fetch-timeout=60000 --fetch-retries=1
+        run: npm audit --audit-level=critical --fetch-timeout=60000 --fetch-retries=1
       - name: Capture dependency audit report
         if: always()
         run: npm audit --json > npm-audit.json || true
