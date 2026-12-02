@@ -57,7 +57,7 @@
   "overrides": {
     "electron-to-chromium": "1.5.496",
     "cross-spawn": "7.1.2",
-    "image-size": "2.2.0",
+    "image-size": "npm:image-size-next@1.2.2",
     "postcss": "8.5.30",
     "tar": "8.0.4",
     "glob": "14.0.6",
