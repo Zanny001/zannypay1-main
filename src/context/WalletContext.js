@@ -3,6 +3,7 @@ import { AppState, Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { saveJSON, loadJSON, removeKey } from '../utils/storage';
 import { apiGet, apiPost, apiPatch, apiDelete, getSavedToken, saveToken, clearToken, generateIdempotencyKey } from '../services/apiClient';
+import { isDefinitiveVtpassRejection } from '../utils/vtpassPurchaseError';
 import { logLoginActivity } from '../utils/loginActivity';
 import { SyncEngine } from '../services/SyncEngine';
 import { BiometricAuth } from '../services/biometricAuth';
@@ -719,14 +720,18 @@ export function WalletProvider({ children }) {
       }
       return { ok: false, error: res?.message || 'The bill purchase could not be confirmed.', idempotencyKey: attempt.key };
     } catch (err) {
-      const status = Number(err?.status);
-      const definitiveRejection = status >= 400 && status < 500 &&
-        ![408, 409, 425, 429].includes(status);
+      const definitiveRejection = isDefinitiveVtpassRejection(err?.status);
       if (definitiveRejection) {
         vtpassAttemptRef.current = null;
         await saveJSON(STORAGE_KEYS.VTPASS_ATTEMPT, null);
       }
-      return { ok: false, error: err.message, idempotencyKey: attempt.key, uncertain: !definitiveRejection };
+      return {
+        ok: false,
+        pending: !definitiveRejection,
+        error: err.message,
+        idempotencyKey: attempt.key,
+        uncertain: !definitiveRejection,
+      };
     }
   }, [syncWallet, user?.id]);
 
