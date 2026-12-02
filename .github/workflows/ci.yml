@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20.20.2
+          node-version: 22.23.2
       - run: npm install
       - name: Inspect image parser dependency tree
         run: npm ls image-size --all
