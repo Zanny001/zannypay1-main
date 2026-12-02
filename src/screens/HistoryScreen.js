@@ -94,7 +94,7 @@ export default function HistoryScreen({ navigation }) {
           Out <Text style={[styles.metricsValue, { color: theme.danger }]}>{formatCurrency(totals.out)}</Text>
         </Text>
         <Text style={[styles.metricsLabel, { color: theme.textMuted, marginLeft: 14 }]}>
-          Pending <Text style={[styles.metricsValue, { color: theme.warning }]}>{formatCurrency(totals.pending)}</Text>
+          Pending ({totals.pendingCount}) <Text style={[styles.metricsValue, { color: theme.warning }]}>{formatCurrency(totals.pending)}</Text>
         </Text>
       </View>
 
