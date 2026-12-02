@@ -524,6 +524,10 @@ export function WalletProvider({ children }) {
       // existing attempt instead of accidentally starting a different payout.
       const attempt = transferAttemptRef.current || await loadJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
       if (attempt) transferAttemptRef.current = attempt;
+      // The backend may already have reserved the wallet debit and created
+      // a pending payout before the response was lost. Refresh immediately
+      // so balance and transaction history do not remain stale.
+      await syncWallet();
       return {
         ok: false,
         uncertain: true,
@@ -565,13 +569,15 @@ export function WalletProvider({ children }) {
       const result = await apiGet(endpoint);
       const status = String(result?.status || 'pending').toLowerCase();
       const terminal = ['completed', 'success', 'failed', 'reversed'].includes(status);
+      // Status checks can refresh provider metadata even while pending.
+      // Keep the wallet view synchronized after every successful lookup.
+      await syncWallet();
       if (terminal) {
         const attempt = transferAttemptRef.current || await loadJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
         if ((reference && attempt?.reference === reference) || (!reference && attempt?.key === key)) {
           transferAttemptRef.current = null;
           await saveJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
         }
-        await syncWallet();
       }
       return { ok: true, status, terminal };
     } catch (error) {
