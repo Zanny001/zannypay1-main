@@ -5,7 +5,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useWallet } from '../context/WalletContext';
 import { formatCurrency } from '../utils/format';
 import TransactionRow from '../components/TransactionRow';
-import { isCompletedTransaction, normalizeTransactionStatus } from '../utils/transactionStatus';
+import { summarizeTransactionFlow } from '../utils/transactionStatus';
 
 const CATEGORY_FILTERS = ['All Categories', 'Transfers', 'Bills & Utilities', 'Savings', 'Flexi Credit', 'Funding', 'Invoices'];
 
@@ -50,25 +50,7 @@ export default function HistoryScreen({ navigation }) {
     return Object.keys(groups).map((title) => ({ title, data: groups[title] }));
   }, [filtered]);
 
-  const totals = useMemo(() => {
-    return filtered.reduce(
-      (acc, t) => {
-        const amt = Math.abs(Number(t.amount) || 0);
-        const status = normalizeTransactionStatus(t.status);
-        if (status === 'pending') {
-          acc.pending += amt;
-          acc.pendingCount += 1;
-          return acc;
-        }
-        // Failed, reversed and refunded entries are not settled cash flow.
-        if (!isCompletedTransaction(t)) return acc;
-        if (t.type === 'credit') acc.in += amt;
-        else if (t.type === 'debit') acc.out += amt;
-        return acc;
-      },
-      { in: 0, out: 0, pending: 0, pendingCount: 0 }
-    );
-  }, [filtered]);
+  const totals = useMemo(() => summarizeTransactionFlow(filtered), [filtered]);
 
   const onRefresh = async () => {
     setRefreshing(true);
