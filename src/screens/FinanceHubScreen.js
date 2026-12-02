@@ -62,7 +62,7 @@ export default function FinanceHubScreen({ navigation }) {
               <Ionicons name={isBalanceHidden ? 'eye-off-outline' : 'eye-outline'} size={19} color={theme.textMuted} />
             </PressableScale>
           </View>
-          <View style={styles.balanceFooter}>
+          <View style={[styles.balanceFooter, { borderTopColor: theme.border }]}>
             <View style={styles.balanceHint}>
               <Ionicons name="shield-checkmark-outline" size={15} color={theme.success} />
               <Text style={[styles.balanceHintText, { color: theme.textMuted }]}>Protected by your ZannyPay wallet</Text>
@@ -114,7 +114,7 @@ const styles = StyleSheet.create({
   balanceLabel: { fontSize: 12, fontWeight: '600' },
   balanceValue: { fontSize: 25, fontWeight: '800', marginTop: 7, fontVariant: ['tabular-nums'] },
   eyeButton: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  balanceFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginTop: 16, paddingTop: 13, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#35516A' },
+  balanceFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginTop: 16, paddingTop: 13, borderTopWidth: StyleSheet.hairlineWidth },
   balanceHint: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   balanceHintText: { fontSize: 11 },
   loanLink: { flexDirection: 'row', alignItems: 'center', gap: 5 },
@@ -122,7 +122,7 @@ const styles = StyleSheet.create({
   group: { marginBottom: 24 },
   groupTitle: { fontSize: 16, fontWeight: '800', marginBottom: 12 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  actionCard: { width: '48.5%', minHeight: 136, borderWidth: 1, borderRadius: 17, padding: 13, position: 'relative' },
+  actionCard: { width: '48%', minHeight: 136, borderWidth: 1, borderRadius: 17, padding: 13, position: 'relative' },
   iconWrap: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginBottom: 11 },
   actionTitle: { fontSize: 13, fontWeight: '800' },
   actionDescription: { fontSize: 10.5, lineHeight: 15, marginTop: 4, paddingRight: 8 },
