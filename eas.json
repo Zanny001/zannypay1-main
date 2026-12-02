@@ -9,14 +9,14 @@
       "android": {
         "buildType": "apk"
       },
-      "node": "20.20.2"
+      "node": "22.23.2"
     },
     "production": {
       "distribution": "store",
       "android": {
         "buildType": "app-bundle"
       },
-      "node": "20.20.2"
+      "node": "22.23.2"
     }
   }
 }
