@@ -130,6 +130,9 @@ export default function DashboardScreen({ navigation }) {
     reversed: theme.warning,
     refunded: theme.info,
   }[latestStatus];
+  const latestAmountPrefix = latestStatus === 'completed' || latestStatus === 'pending' || (latestStatus === 'refunded' && latestTransaction?.type === 'credit')
+    ? (latestTransaction?.type === 'credit' ? '+' : '-')
+    : '';
 
   // Promo carousel — every card here is built from data the app already
   // has for this specific user, never a placeholder number. A card only
@@ -339,7 +342,7 @@ export default function DashboardScreen({ navigation }) {
             </View>
             <Text style={[styles.receiptTitle, { color: theme.text }]} numberOfLines={1}>{latestTransaction.title}</Text>
             <Text style={[styles.receiptAmount, { color: latestTransaction.type === 'credit' ? theme.success : theme.text }]}>
-              {latestTransaction.type === 'credit' ? '+' : '-'}{formatCurrency(latestTransaction.amount)}
+              {latestAmountPrefix}{formatCurrency(latestTransaction.amount)}
             </Text>
           </TouchableOpacity>
         )}
