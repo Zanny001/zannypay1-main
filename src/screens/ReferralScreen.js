@@ -12,7 +12,8 @@ import { formatDate } from '../utils/format';
 import Avatar from '../components/Avatar';
 import FadeInView from '../components/FadeInView';
 
-export default function ReferralScreen({ navigation }) {
+export default function ReferralScreen({ navigation, route }) {
+  const isRewardsTab = route?.name === 'RewardsTab';
   const { theme } = useTheme();
   const { alert } = useAlert();
   const { referrals, fetchReferrals, fetchLeaderboard } = useWallet();
@@ -47,7 +48,7 @@ export default function ReferralScreen({ navigation }) {
     if (!referrals.referralCode) return;
     try {
       await Share.share({
-        message: `Join me on ZannyPay! Use my referral code ${referrals.referralCode} when you sign up. Fast, secure payments made simple. 💜`,
+        message: `Join me on ZannyPay! Use my referral code ${referrals.referralCode} when you sign up. Fast, secure payments made simple. 💙`,
       });
     } catch (error) {
       // share sheet dismissed — nothing to do
@@ -57,10 +58,14 @@ export default function ReferralScreen({ navigation }) {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-          <Ionicons name="arrow-back" size={24} color={theme.text} />
-        </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: theme.text }]}>Refer & Earn</Text>
+        {isRewardsTab ? (
+          <View style={styles.backBtn} />
+        ) : (
+          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+            <Ionicons name="arrow-back" size={24} color={theme.text} />
+          </TouchableOpacity>
+        )}
+        <Text style={[styles.headerTitle, { color: theme.text }]}>{isRewardsTab ? 'Rewards' : 'Refer & Earn'}</Text>
         <View style={styles.backBtn} />
       </View>
 
