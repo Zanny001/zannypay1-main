@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { useWallet } from '../context/WalletContext';
 import { useAlert } from '../context/AlertContext';
+import { isVtpassBillerConfirmed } from '../utils/vtpassBillerVerification';
 
 const CATEGORIES = [
   { key: 'electricity', label: 'Electricity', icon: 'flash-outline', hint: 'Prepaid and postpaid meters' },
@@ -164,9 +165,8 @@ export default function BillsScreen({ navigation, route }) {
       return;
     }
     const data = unwrap(result.data);
-    const code = String(result.data?.code ?? '');
     const details = data?.Customer_Name || data?.customer_name || data?.name || data?.account_name || data?.customerName;
-    if (code !== '020' && !(code === '000' && data && typeof data === 'object' && Object.keys(data).length > 0)) {
+    if (!isVtpassBillerConfirmed(result.data?.code)) {
       setVerifiedCustomer(null);
       alert('Verification unsuccessful', result.data?.response_description || 'The provider did not confirm this account.', null, { type: 'error' });
       return;
