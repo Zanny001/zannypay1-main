@@ -16,16 +16,18 @@ import { colors } from '../theme/colors';
 import { formatCurrency, formatDate } from '../utils/format';
 import { useAlert } from '../context/AlertContext';
 import { useWallet } from '../context/WalletContext';
+import { normalizeTransactionStatus, TRANSACTION_STATUS_LABELS } from '../utils/transactionStatus';
 
 const { width } = Dimensions.get('window');
 
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>\"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', "'": '&#39;' }[char]));
 
 const STATUS_STEPS = {
-  successful: ['Payment successful', 'Submitted to bank', 'Received by bank'],
-  completed: ['Payment successful', 'Submitted to bank', 'Received by bank'],
+  completed: ['Payment completed', 'Provider confirmation received', 'Ledger entry posted'],
   pending: ['Payment initiated', 'Processing', 'Awaiting confirmation'],
-  failed: ['Payment failed', '\u2014', '\u2014'],
+  failed: ['Payment failed', 'No further processing', 'Check wallet activity'],
+  reversed: ['Payment reversed', 'Reversal recorded', 'Check wallet activity'],
+  refunded: ['Refund recorded', 'Refund status confirmed', 'Check wallet activity'],
 };
 
 // Human-readable transaction type derived from the real category/type the
@@ -71,14 +73,15 @@ export default function TransactionDetailScreen({ route, navigation }) {
 
   const transactionTimestamp = txn.createdAt || txn.date;
 
-  const rawStatus = String(txn.status || 'pending').toLowerCase();
-  const normalizedStatus = ['success', 'successful', 'completed', 'paid'].includes(rawStatus)
-    ? 'successful'
-    : ['failed', 'reversed', 'cancelled', 'canceled'].includes(rawStatus)
-      ? 'failed'
-      : 'pending';
-  const statusLabel = normalizedStatus === 'successful' ? 'Successful' : normalizedStatus === 'failed' ? 'Failed' : 'Pending';
-  const statusColor = normalizedStatus === 'pending' ? '#F5A623' : normalizedStatus === 'failed' ? colors.danger : colors.success;
+  const normalizedStatus = normalizeTransactionStatus(txn.status);
+  const statusLabel = TRANSACTION_STATUS_LABELS[normalizedStatus];
+  const statusColor = {
+    completed: colors.success,
+    pending: colors.warning,
+    failed: colors.danger,
+    reversed: colors.warning,
+    refunded: colors.info,
+  }[normalizedStatus];
   const statusDotColor = statusColor;
   const steps = STATUS_STEPS[normalizedStatus];
 
