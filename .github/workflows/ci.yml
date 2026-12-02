@@ -25,8 +25,6 @@ jobs:
           if-no-files-found: ignore
       - run: npm test -- --runInBand
       - name: Validate Android Expo bundle
-        env:
-          EXPO_IMAGE_UTILS_NO_SHARP: '1'
         run: npx expo export --platform android
       - name: Validate web browser bundle
         env:
