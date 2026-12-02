@@ -5,6 +5,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../context/ThemeContext';
 import { formatCurrency, formatDate } from '../utils/format';
 import PressableScale from './PressableScale';
+import { normalizeTransactionStatus, TRANSACTION_STATUS_LABELS } from '../utils/transactionStatus';
 
 export default function TransactionRow({ txn }) {
   const navigation = useNavigation();
@@ -13,9 +14,18 @@ export default function TransactionRow({ txn }) {
   const isCredit = txn.type === 'credit';
   const isInvoice = txn.type === 'invoice';
   const transactionTimestamp = txn.createdAt || txn.date;
-  const rawStatus = String(txn.status || 'pending').toLowerCase();
-  const status = ['success', 'successful', 'completed', 'paid'].includes(rawStatus) ? 'Successful' : ['failed', 'reversed', 'cancelled', 'canceled'].includes(rawStatus) ? 'Failed' : 'Pending';
-  const statusColor = status === 'Successful' ? theme.success : status === 'Failed' ? theme.danger : '#F5A623';
+  const status = normalizeTransactionStatus(txn.status);
+  const statusLabel = TRANSACTION_STATUS_LABELS[status];
+  const statusColor = {
+    completed: theme.success,
+    pending: theme.warning,
+    failed: theme.danger,
+    reversed: theme.warning,
+    refunded: theme.info,
+  }[status];
+  const amountPrefix = status === 'completed' || status === 'pending' || (status === 'refunded' && isCredit)
+    ? (isCredit ? '+' : '-')
+    : '';
 
   return (
     <PressableScale
@@ -33,10 +43,10 @@ export default function TransactionRow({ txn }) {
       <View style={{ flex: 1 }}>
         <Text style={[styles.title, { color: theme.text }]} numberOfLines={1}>{txn.title || txn.category || "Transaction"}</Text>
         {!!txn.subtitle && <Text style={[styles.subtitle, { color: theme.textMuted }]} numberOfLines={1}>{txn.subtitle}</Text>}
-        <View style={styles.metaRow}><Text style={[styles.date, { color: theme.textMuted }]}>{formatDate(transactionTimestamp)}</Text><View style={[styles.statusPill, { backgroundColor: `${statusColor}18` }]}><View style={[styles.statusDot, { backgroundColor: statusColor }]} /><Text style={[styles.statusText, { color: statusColor }]}>{status}</Text></View></View>
+        <View style={styles.metaRow}><Text style={[styles.date, { color: theme.textMuted }]}>{formatDate(transactionTimestamp)}</Text><View style={[styles.statusPill, { backgroundColor: `${statusColor}18` }]}><View style={[styles.statusDot, { backgroundColor: statusColor }]} /><Text style={[styles.statusText, { color: statusColor }]}>{statusLabel}</Text></View></View>
       </View>
       <Text style={[styles.amount, { color: isInvoice ? '#00D2FF' : isCredit ? theme.success : theme.text }]}>
-        {isInvoice ? '' : isCredit ? '+' : '-'}{formatCurrency(txn.amount)}
+        {isInvoice ? '' : amountPrefix}{formatCurrency(txn.amount)}
       </Text>
     </PressableScale>
   );

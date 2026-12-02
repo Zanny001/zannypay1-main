@@ -5,6 +5,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useWallet } from '../context/WalletContext';
 import { formatCurrency } from '../utils/format';
 import TransactionRow from '../components/TransactionRow';
+import { summarizeTransactionFlow } from '../utils/transactionStatus';
 
 const CATEGORY_FILTERS = ['All Categories', 'Transfers', 'Bills & Utilities', 'Savings', 'Flexi Credit', 'Funding', 'Invoices'];
 
@@ -49,17 +50,7 @@ export default function HistoryScreen({ navigation }) {
     return Object.keys(groups).map((title) => ({ title, data: groups[title] }));
   }, [filtered]);
 
-  const totals = useMemo(() => {
-    return filtered.reduce(
-      (acc, t) => {
-        const amt = Math.abs(parseFloat(t.amount)) || 0;
-        if (t.type === 'credit') acc.in += amt;
-        else if (t.type === 'debit') acc.out += amt;
-        return acc;
-      },
-      { in: 0, out: 0 }
-    );
-  }, [filtered]);
+  const totals = useMemo(() => summarizeTransactionFlow(filtered), [filtered]);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -81,8 +72,11 @@ export default function HistoryScreen({ navigation }) {
         <Text style={[styles.metricsLabel, { color: theme.textMuted }]}>
           In <Text style={[styles.metricsValue, { color: theme.success }]}>{formatCurrency(totals.in)}</Text>
         </Text>
-        <Text style={[styles.metricsLabel, { color: theme.textMuted, marginLeft: 16 }]}>
+        <Text style={[styles.metricsLabel, { color: theme.textMuted, marginLeft: 14 }]}>
           Out <Text style={[styles.metricsValue, { color: theme.danger }]}>{formatCurrency(totals.out)}</Text>
+        </Text>
+        <Text style={[styles.metricsLabel, { color: theme.textMuted, marginLeft: 14 }]}>
+          Pending ({totals.pendingCount}) <Text style={[styles.metricsValue, { color: theme.warning }]}>{formatCurrency(totals.pending)}</Text>
         </Text>
       </View>
 
@@ -164,7 +158,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, marginBottom: 10 },
   backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'center', borderRadius: 20 },
   title: { fontSize: 20, fontWeight: '800' },
-  flowMetrics: { flexDirection: 'row', paddingHorizontal: 20, marginBottom: 14 },
+  flowMetrics: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 20, marginBottom: 14, rowGap: 6 },
   metricsLabel: { fontSize: 12 },
   metricsValue: { fontWeight: '700' },
   filterContainer: { flexDirection: 'row', paddingHorizontal: 20, marginBottom: 16, gap: 10 },

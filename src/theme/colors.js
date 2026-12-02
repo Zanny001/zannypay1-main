@@ -27,6 +27,7 @@ export const colors = {
     success: '#16C79A',
     danger: '#FF6B72',
     info: '#55B9FF',
+    warning: '#F5B700',
   },
 
   light: {
@@ -41,6 +42,7 @@ export const colors = {
     success: '#0D9B78',
     danger: '#DC2626',
     info: '#0E91D0',
+    warning: '#B45309',
   },
 };
 

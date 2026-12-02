@@ -9,6 +9,7 @@ import { useAlert } from '../context/AlertContext';
 import { formatCurrency, formatDate } from '../utils/format';
 import GradientButton from '../components/GradientButton';
 import FadeInView from '../components/FadeInView';
+import { normalizeTransactionStatus, summarizeTransactionFlow, TRANSACTION_STATUS_LABELS } from '../utils/transactionStatus';
 
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>\"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', "'": '&#39;' }[char]));
 
@@ -32,31 +33,42 @@ export default function StatementScreen({ navigation }) {
     return (transactions || []).filter((t) => new Date(t.createdAt || t.date).getTime() >= cutoff);
   }, [transactions, range]);
 
-  const totals = useMemo(() => {
-    return filtered.reduce(
-      (acc, t) => {
-        const amt = Math.abs(parseFloat(t.amount)) || 0;
-        if (t.type === 'credit') acc.in += amt;
-        else if (t.type === 'debit') acc.out += amt;
-        return acc;
-      },
-      { in: 0, out: 0 }
-    );
-  }, [filtered]);
+  const totals = useMemo(() => summarizeTransactionFlow(filtered), [filtered]);
 
   const buildStatementHtml = () => {
     const rows = filtered
-      .map(
-        (t) => `
+      .map((t) => {
+        const status = normalizeTransactionStatus(t.status);
+        const statusLabel = TRANSACTION_STATUS_LABELS[status];
+        const statusColor = {
+          completed: '#0D9B78',
+          pending: '#B45309',
+          failed: '#DC2626',
+          reversed: '#B45309',
+          refunded: '#0E91D0',
+        }[status];
+        const amountColor = status === 'completed'
+          ? (t.type === 'credit' ? '#0D9B78' : '#DC2626')
+          : statusColor;
+        const amount = Math.abs(Number(t.amount) || 0);
+        const fee = Math.abs(Number(t.fee) || 0);
+        const sign = status === 'completed' ? (t.type === 'credit' ? '+' : '-') : '';
+        const recipient = t.recipientName || t.subtitle || t.recipientAccount || t.accountNumber || '—';
+        const reference = t.reference || t.id || '—';
+        return `
         <tr>
-          <td>${formatDate(t.createdAt || t.date)}</td>
+          <td>${escapeHtml(formatDate(t.createdAt || t.date))}</td>
           <td>${escapeHtml(t.title || t.category || 'Transaction')}</td>
+          <td>${escapeHtml(recipient)}</td>
           <td style="text-transform:capitalize">${escapeHtml(t.category || '—')}</td>
-          <td style="text-align:right; color:${t.type === 'credit' ? '#16A34A' : '#DC2626'}">
-            ${t.type === 'credit' ? '+' : '-'}${formatCurrency(Math.abs(parseFloat(t.amount)) || 0)}
+          <td style="color:${statusColor}; font-weight:700">${escapeHtml(statusLabel)}</td>
+          <td>${escapeHtml(reference)}</td>
+          <td style="text-align:right; color:${amountColor}">
+            ${sign}${formatCurrency(amount)}
+            ${fee > 0 ? `<div style="font-size:9px;color:#71869B">Fee: ${formatCurrency(fee)}</div>` : ''}
           </td>
-        </tr>`
-      )
+        </tr>`;
+      })
       .join('');
 
     return `
@@ -67,24 +79,28 @@ export default function StatementScreen({ navigation }) {
           <p style="color: #71869B; margin-top: 0;">${escapeHtml(user?.name || 'Account holder')} · ${escapeHtml(user?.accountNumber || '')}</p>
           <p style="color: #847F94; font-size: 13px;">Period: ${range.label} · Generated ${formatDate(new Date().toISOString())}</p>
 
-          <div style="display:flex; gap: 20px; margin: 20px 0;">
-            <div><strong style="color:#16A34A;">Money In:</strong> ${formatCurrency(totals.in)}</div>
-            <div><strong style="color:#DC2626;">Money Out:</strong> ${formatCurrency(totals.out)}</div>
+          <div style="display:flex; flex-wrap:wrap; gap: 18px; margin: 20px 0;">
+            <div><strong style="color:#0D9B78;">Money In (completed):</strong> ${formatCurrency(totals.in)}</div>
+            <div><strong style="color:#DC2626;">Money Out (completed):</strong> ${formatCurrency(totals.out)}</div>
+            <div><strong style="color:#B45309;">Pending (${totals.pendingCount}):</strong> ${formatCurrency(totals.pending)}</div>
           </div>
 
-          <table width="100%" style="border-collapse: collapse; table-layout: fixed; font-size: 12px; width: 100%;">
+          <table width="100%" style="border-collapse: collapse; table-layout: fixed; font-size: 10px; width: 100%; overflow-wrap:anywhere;">
             <thead>
-              <tr style="border-bottom: 2px solid #ECE9F3; text-align:left;">
-                <th width="18%" style="padding: 8px 4px; text-align:left;">Date</th>
-                <th width="38%" style="padding: 8px 4px; text-align:left;">Description</th>
-                <th width="18%" style="padding: 8px 4px; text-align:left;">Category</th>
-                <th width="26%" style="padding: 8px 4px; text-align:right;">Amount</th>
+              <tr style="border-bottom: 2px solid #DCE7F1; text-align:left;">
+                <th width="12%" style="padding: 8px 3px; text-align:left;">Date</th>
+                <th width="17%" style="padding: 8px 3px; text-align:left;">Description</th>
+                <th width="16%" style="padding: 8px 3px; text-align:left;">Recipient</th>
+                <th width="12%" style="padding: 8px 3px; text-align:left;">Category</th>
+                <th width="11%" style="padding: 8px 3px; text-align:left;">Status</th>
+                <th width="18%" style="padding: 8px 3px; text-align:left;">Reference</th>
+                <th width="14%" style="padding: 8px 3px; text-align:right;">Amount / Fee</th>
               </tr>
             </thead>
-            <tbody>${rows || '<tr><td colspan="4" style="padding:16px; text-align:center; color:#847F94;">No transactions in this period.</td></tr>'}</tbody>
+            <tbody>${rows || '<tr><td colspan="7" style="padding:16px; text-align:center; color:#71869B;">No transactions in this period.</td></tr>'}</tbody>
           </table>
 
-          <p style="color:#847F94; font-size: 11px; margin-top: 30px;">This statement was generated on-device by the ZannyPay app and reflects the last 50 transactions synced to this account.</p>
+          <p style="color:#71869B; font-size: 11px; margin-top: 30px;">Money In and Money Out totals include completed transactions only. Pending, failed, reversed and refunded entries remain visible with their own status and are not counted as settled cash flow. This statement was generated on-device and reflects the last 50 transactions synced to this account.</p>
         </body>
       </html>
     `;
