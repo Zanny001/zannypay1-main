@@ -17,6 +17,7 @@ import { formatCurrency, formatDate } from '../utils/format';
 import { useAlert } from '../context/AlertContext';
 import { useWallet } from '../context/WalletContext';
 import { normalizeTransactionStatus, TRANSACTION_STATUS_LABELS } from '../utils/transactionStatus';
+import { mergeVtpassReceipt } from '../utils/vtpassReceipt';
 
 const { width } = Dimensions.get('window');
 
@@ -103,16 +104,7 @@ export default function TransactionDetailScreen({ route, navigation }) {
       alert('Status unavailable', result?.error || 'We could not refresh this provider transaction. Try again shortly.', null, { type: 'error' });
       return;
     }
-    setDisplayTxn((current) => ({
-      ...current,
-      status: result.data.status || current.status,
-      providerStatus: result.data.providerStatus || current.providerStatus,
-      providerRequestId: result.data.requestId || current.providerRequestId,
-      providerTransactionId: result.data.providerTransactionId || current.providerTransactionId,
-      purchasedCode: result.data.purchasedCode || current.purchasedCode,
-      customerIdentifier: result.data.customer || current.customerIdentifier,
-      reference: result.data.reference || current.reference,
-    }));
+    setDisplayTxn((current) => mergeVtpassReceipt(current, result.data));
     alert(
       result.data.status === 'completed' ? 'Purchase completed'
         : result.data.status === 'failed' ? 'Purchase failed'
