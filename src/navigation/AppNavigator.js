@@ -193,6 +193,17 @@ export default function AppNavigator() {
     return () => subscription.remove();
   }, [isAuthenticated]);
 
+  // A notification opened while logged out is queued by handleResponse.
+  // NavigationContainer is already ready by the time login replaces AuthStack
+  // with MainStack, so onReady will not fire a second time. Flush that queued
+  // destination on the auth transition to avoid silently losing the tap.
+  useEffect(() => {
+    if (!isAuthenticated || !navigationRef.isReady() || !pendingPushData) return;
+    const data = pendingPushData;
+    pendingPushData = null;
+    navigateFromPush(data);
+  }, [isAuthenticated]);
+
   if (loading) return <SplashScreen />;
   if (!onboarded) return <OnboardingScreen />;
 
