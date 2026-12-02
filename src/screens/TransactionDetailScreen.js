@@ -23,7 +23,7 @@ const { width } = Dimensions.get('window');
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>\"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', "'": '&#39;' }[char]));
 
 const STATUS_STEPS = {
-  completed: ['Payment completed', 'Provider confirmation received', 'Ledger entry posted'],
+  completed: ['Transaction completed', 'Completion confirmed', 'Ledger entry posted'],
   pending: ['Payment initiated', 'Processing', 'Awaiting confirmation'],
   failed: ['Payment failed', 'No further processing', 'Check wallet activity'],
   reversed: ['Payment reversed', 'Reversal recorded', 'Check wallet activity'],
