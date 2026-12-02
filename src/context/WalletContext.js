@@ -711,7 +711,10 @@ export function WalletProvider({ children }) {
           vtpassAttemptRef.current = attempt;
           await saveJSON(STORAGE_KEYS.VTPASS_ATTEMPT, attempt);
         }
-        if (res.status === 'completed' || res.status === 'failed') await syncWallet();
+        // The backend reserves the wallet debit and creates the pending
+        // transaction before calling VTpass. Refresh immediately for pending
+        // responses too, so balance and transaction history never look stale.
+        await syncWallet();
         return { ok: true, data: res, idempotencyKey: attempt.key };
       }
       return { ok: false, error: res?.message || 'The bill purchase could not be confirmed.', idempotencyKey: attempt.key };
@@ -730,8 +733,10 @@ export function WalletProvider({ children }) {
   const fetchVtpassBillTransaction = useCallback(async (transactionId) => {
     try {
       const res = await apiGet(`/wallet/bill-transactions/${encodeURIComponent(transactionId)}`);
+      // A pending requery may still update providerStatus/last-checked data.
+      // Keep the wallet's transaction list in step with every successful read.
+      await syncWallet();
       if (res?.status === 'completed' || res?.status === 'failed') {
-        await syncWallet();
         const attempt = vtpassAttemptRef.current || await loadJSON(STORAGE_KEYS.VTPASS_ATTEMPT, null);
         if (!attempt?.transactionId || attempt.transactionId === transactionId) {
           vtpassAttemptRef.current = null;
