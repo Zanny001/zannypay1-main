@@ -16,9 +16,9 @@ import { duration, easing, haptic, spring, useReduceMotion } from '../theme/moti
 // renderer handed to React Navigation.
 const ICONS = {
   DashboardTab: ['home-outline', 'home'],
-  Cards: ['card-outline', 'card'],
-  QRPay: ['qr-code-outline', 'qr-code'],
-  History: ['time-outline', 'time'],
+  WealthTab: ['wallet-outline', 'wallet'],
+  FinanceTab: ['swap-horizontal-outline', 'swap-horizontal'],
+  RewardsTab: ['gift-outline', 'gift'],
   Profile: ['person-outline', 'person'],
 };
 
