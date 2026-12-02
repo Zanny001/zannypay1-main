@@ -90,7 +90,7 @@ export default function TransactionDetailScreen({ route, navigation }) {
   const recipientName = displayTxn.recipientName || displayTxn.subtitle || 'N/A';
   const recipientBank = displayTxn.recipientBank || displayTxn.bank || null;
   const recipientAccount = displayTxn.recipientAccount || displayTxn.accountNumber || null;
-  const transactionType = describeTransactionType(txn);
+  const transactionType = describeTransactionType(displayTxn);
   const reference = displayTxn.reference || displayTxn.id;
   const isVtpassTransaction = Boolean(displayTxn.providerRequestId) ||
     ['airtime', 'data', 'bill_payment'].includes(String(displayTxn.category || '').toLowerCase());
@@ -334,6 +334,12 @@ export default function TransactionDetailScreen({ route, navigation }) {
                 <Text style={styles.detailLabel}>Reference ID</Text>
                 <Text style={[styles.detailValue, { fontSize: 11 }]}>{reference}</Text>
               </View>
+              {!!displayTxn.providerStatus && (
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>Provider Status</Text>
+                  <Text style={styles.detailValue}>{displayTxn.providerStatus}</Text>
+                </View>
+              )}
               {!!displayTxn.providerTransactionId && (
                 <View style={styles.detailRow}>
                   <Text style={styles.detailLabel}>Provider Reference</Text>
