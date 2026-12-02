@@ -3,6 +3,7 @@ import { AppState, Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { saveJSON, loadJSON, removeKey } from '../utils/storage';
 import { apiGet, apiPost, apiPatch, apiDelete, getSavedToken, saveToken, clearToken, generateIdempotencyKey } from '../services/apiClient';
+import { isDefinitiveVtpassRejection } from '../utils/vtpassPurchaseError';
 import { logLoginActivity } from '../utils/loginActivity';
 import { SyncEngine } from '../services/SyncEngine';
 import { BiometricAuth } from '../services/biometricAuth';
@@ -711,27 +712,36 @@ export function WalletProvider({ children }) {
           vtpassAttemptRef.current = attempt;
           await saveJSON(STORAGE_KEYS.VTPASS_ATTEMPT, attempt);
         }
-        if (res.status === 'completed' || res.status === 'failed') await syncWallet();
+        // The backend reserves the wallet debit and creates the pending
+        // transaction before calling VTpass. Refresh immediately for pending
+        // responses too, so balance and transaction history never look stale.
+        await syncWallet();
         return { ok: true, data: res, idempotencyKey: attempt.key };
       }
       return { ok: false, error: res?.message || 'The bill purchase could not be confirmed.', idempotencyKey: attempt.key };
     } catch (err) {
-      const status = Number(err?.status);
-      const definitiveRejection = status >= 400 && status < 500 &&
-        ![408, 409, 425, 429].includes(status);
+      const definitiveRejection = isDefinitiveVtpassRejection(err?.status);
       if (definitiveRejection) {
         vtpassAttemptRef.current = null;
         await saveJSON(STORAGE_KEYS.VTPASS_ATTEMPT, null);
       }
-      return { ok: false, error: err.message, idempotencyKey: attempt.key, uncertain: !definitiveRejection };
+      return {
+        ok: false,
+        pending: !definitiveRejection,
+        error: err.message,
+        idempotencyKey: attempt.key,
+        uncertain: !definitiveRejection,
+      };
     }
   }, [syncWallet, user?.id]);
 
   const fetchVtpassBillTransaction = useCallback(async (transactionId) => {
     try {
       const res = await apiGet(`/wallet/bill-transactions/${encodeURIComponent(transactionId)}`);
+      // A pending requery may still update providerStatus/last-checked data.
+      // Keep the wallet's transaction list in step with every successful read.
+      await syncWallet();
       if (res?.status === 'completed' || res?.status === 'failed') {
-        await syncWallet();
         const attempt = vtpassAttemptRef.current || await loadJSON(STORAGE_KEYS.VTPASS_ATTEMPT, null);
         if (!attempt?.transactionId || attempt.transactionId === transactionId) {
           vtpassAttemptRef.current = null;
