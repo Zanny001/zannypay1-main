@@ -138,14 +138,18 @@ export default function DashboardScreen({ navigation }) {
   // has for this specific user, never a placeholder number. A card only
   // appears if the thing it's promoting is genuinely available to them.
   const promoCards = [];
-  promoCards.push({
-    key: 'savings',
-    icon: 'trending-up',
-    title: `Earn ${Math.round((savingsApy || 0) * 100)}% p.a. on savings`,
-    subtitle: 'Start with any amount — grow it daily',
-    cta: 'Save now',
-    onPress: () => navigation.navigate('Savings'),
-  });
+  // Do not advertise a savings yield until the backend supplies a real,
+  // positive APY. A zero/default value must never look like a live offer.
+  if (savingsApy > 0) {
+    promoCards.push({
+      key: 'savings',
+      icon: 'trending-up',
+      title: `Earn ${Math.round(savingsApy * 100)}% p.a. on savings`,
+      subtitle: 'Start with any amount — grow it daily',
+      cta: 'Save now',
+      onPress: () => navigation.navigate('Savings'),
+    });
+  }
   if (referrals?.referralCode) {
     promoCards.push({
       key: 'referral',

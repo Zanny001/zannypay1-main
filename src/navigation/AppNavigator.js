@@ -50,6 +50,8 @@ import BudgetScreen from '../screens/BudgetScreen';
 import KYCScreen from '../screens/KYCScreen';
 import ReferralScreen from '../screens/ReferralScreen';
 import DisputesScreen from '../screens/DisputesScreen';
+import SavingsScreen from '../screens/SavingsScreen';
+import LoanScreen from '../screens/LoanScreen';
 
 
 const navigationRef = createNavigationContainerRef();
@@ -136,6 +138,8 @@ function MainStack() {
       <Stack.Screen name="Security" component={SecurityScreen} options={{ presentation: 'card', animation: 'slide_from_right' }} />
       <Stack.Screen name="Statement" component={StatementScreen} options={{ presentation: 'card', animation: 'slide_from_right' }} />
       <Stack.Screen name="Budget" component={BudgetScreen} options={{ presentation: 'card', animation: 'slide_from_right' }} />
+      <Stack.Screen name="Savings" component={SavingsScreen} options={{ presentation: 'card', animation: 'slide_from_right' }} />
+      <Stack.Screen name="Loans" component={LoanScreen} options={{ presentation: 'card', animation: 'slide_from_right' }} />
       <Stack.Screen name="KYC" component={KYCScreen} options={{ presentation: 'card', animation: 'slide_from_right' }} />
       <Stack.Screen name="Referral" component={ReferralScreen} options={{ presentation: 'card', animation: 'slide_from_right' }} />
       <Stack.Screen name="Disputes" component={DisputesScreen} options={{ presentation: 'card', animation: 'slide_from_right' }} />
