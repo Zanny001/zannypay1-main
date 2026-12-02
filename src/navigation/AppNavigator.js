@@ -98,12 +98,13 @@ function navigateFromDeepLink(url) {
     return;
   }
   const parsed = Linking.parse(url);
-  const routePath = [parsed.hostname, parsed.path]
-    .filter(Boolean)
-    .join('/')
-    .split('/')
-    .filter(Boolean)[0]
-    ?.toLowerCase();
+  const pathSegments = (parsed.path || '').split('/').filter(Boolean);
+  const expoPathIndex = pathSegments.indexOf('--');
+  const routePath =
+    (expoPathIndex >= 0
+      ? pathSegments[expoPathIndex + 1]
+      : parsed.hostname || pathSegments[0]
+    )?.toLowerCase();
   if (!routePath) return;
   const tab = TAB_DEEP_LINKS[routePath];
   if (tab) {
