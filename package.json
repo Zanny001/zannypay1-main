@@ -55,6 +55,6 @@
     "jest-expo": "~54.0.10"
   },
   "overrides": {
-    "image-size": "1.1.1"
+    "image-size": "2.0.3"
   }
 }
