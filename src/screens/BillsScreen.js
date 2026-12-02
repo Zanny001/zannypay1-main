@@ -5,6 +5,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useWallet } from '../context/WalletContext';
 import { useAlert } from '../context/AlertContext';
 import { isVtpassBillerConfirmed } from '../utils/vtpassBillerVerification';
+import { requiresVtpassVariation } from '../utils/vtpassProductSelection';
 
 const CATEGORIES = [
   { key: 'electricity', label: 'Electricity', icon: 'flash-outline', hint: 'Prepaid and postpaid meters' },
@@ -67,6 +68,7 @@ export default function BillsScreen({ navigation, route }) {
     selectedAmount >= amountBounds.min &&
     selectedAmount <= amountBounds.max;
   const verificationRequired = needsVerification(service?.serviceID);
+  const variationRequired = requiresVtpassVariation(category, service?.serviceID, service?.product_type);
   const canVerify = Boolean(service?.serviceID && billersCode.trim().length >= 3 && (!/electric/i.test(service.serviceID) || customerType));
 
   useEffect(() => {
@@ -142,10 +144,10 @@ export default function BillsScreen({ navigation, route }) {
     const codeValid = billersCode.trim().length >= 3 && billersCode.trim().length <= 64;
     const amountValid = Number.isFinite(selectedAmount) && selectedAmount > 0 &&
       (fixedPrice || flexibleAmountWithinBounds);
-    const planValid = Boolean(plan?.variation_code);
+    const planValid = !variationRequired || Boolean(plan?.variation_code);
     const verifyValid = !verificationRequired || Boolean(verifiedCustomer);
     return Boolean(service?.serviceID && codeValid && amountValid && planValid && verifyValid && selectedAmount <= Number(balance || 0));
-  }, [service, billersCode, selectedAmount, plan, fixedPrice, flexibleAmountWithinBounds, verificationRequired, verifiedCustomer, balance]);
+  }, [service, billersCode, selectedAmount, plan, fixedPrice, flexibleAmountWithinBounds, verificationRequired, verifiedCustomer, variationRequired, balance]);
 
   const verifyCustomer = async () => {
     if (!canVerify) {
@@ -176,7 +178,7 @@ export default function BillsScreen({ navigation, route }) {
   };
 
   const beginPurchase = () => {
-    if (!service || !plan?.variation_code || !billersCode.trim() || !(selectedAmount > 0)) {
+    if (!service || (variationRequired && !plan?.variation_code) || !billersCode.trim() || !(selectedAmount > 0)) {
       alert('Complete the payment details', 'Choose a provider and product, then enter the customer account number.', null, { type: 'warning' });
       return;
     }
@@ -201,7 +203,7 @@ export default function BillsScreen({ navigation, route }) {
     const result = await purchaseVtpassBill({
       identifier: category,
       serviceID: service.serviceID,
-      variation_code: plan.variation_code,
+      ...(plan?.variation_code ? { variation_code: plan.variation_code } : {}),
       billersCode: billersCode.trim(),
       ...(phone.trim() ? { phone: phone.trim() } : {}),
       ...( /electric/i.test(service.serviceID) ? { customerType } : {}),
@@ -356,7 +358,7 @@ export default function BillsScreen({ navigation, route }) {
           <>
             <Text style={[styles.sectionTitle, { color: theme.text, marginTop: 22 }]}>Choose a product</Text>
             {catalogueLoading ? <View style={styles.loading}><ActivityIndicator color={theme.primary} /><Text style={{ color: theme.textMuted }}>Loading products…</Text></View> : null}
-            {variations.length === 0 && !catalogueLoading ? <Text style={[styles.bodyText, { color: theme.textMuted }]}>No uniquely selectable products were returned for this provider.</Text> : (
+            {variations.length === 0 && !catalogueLoading ? <Text style={[styles.bodyText, { color: theme.textMuted }]}>{variationRequired ? 'No uniquely selectable products were returned for this provider.' : 'This provider accepts a direct amount without a product variation.'}</Text> : (
               <View style={styles.planList}>
                 {variations.map((item) => (
                   <TouchableOpacity key={item.variation_code} onPress={() => { setPlan(item); setAmount(isFixed(item) ? String(item.variation_amount) : ''); }} style={[styles.planCard, { backgroundColor: theme.surface, borderColor: plan?.variation_code === item.variation_code ? theme.primary : theme.border }]}>
@@ -387,7 +389,7 @@ export default function BillsScreen({ navigation, route }) {
               </>
             )}
 
-            {plan && !fixedPrice && (
+            {!fixedPrice && (plan || !variationRequired) && (
               <>
                 <Text style={[styles.fieldLabel, { color: theme.textMuted }]}>Amount (₦)</Text>
                 <TextInput value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="Enter amount" placeholderTextColor={theme.textMuted} style={[styles.input, { backgroundColor: theme.surface, borderColor: theme.border, color: theme.text }]} />
