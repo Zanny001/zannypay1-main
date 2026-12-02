@@ -30,26 +30,23 @@ function getImageSizeFromInput(input) {
 `;
 
 if (!source.includes('function getImageSizeFromInput(input)')) {
-  const importLine = "import getImageSize from 'image-size';";
-  if (!source.includes(importLine)) {
-    throw new Error('Metro image-size import changed; refusing to patch an unknown source layout.');
+  const anchor = 'function getAssetSize(';
+  if (!source.includes(anchor)) {
+    throw new Error('Metro asset-size function changed; refusing to patch an unknown source layout.');
   }
-  source = source.replace(importLine, importLine + helper);
+  source = source.replace(anchor, helper + '\n' + anchor);
 }
 
-source = source.replace(
-  'const {width, height} = getImageSize(content);',
-  'const {width, height} = getImageSizeFromInput(content);',
-);
-source = source.replace(
-  'const dimensions = isImage ? getImageSize(isImageInput) : null;',
-  'const dimensions = isImage ? getImageSizeFromInput(isImageInput) : null;',
-);
+const bufferCall = 'getImageSize(content)';
+const pathCall = 'getImageSize(isImageInput)';
+if (source.includes(bufferCall)) {
+  source = source.replace(bufferCall, 'getImageSizeFromInput(content)');
+}
+if (source.includes(pathCall)) {
+  source = source.replace(pathCall, 'getImageSizeFromInput(isImageInput)');
+}
 
-if (
-  source.includes('getImageSize(content)') ||
-  source.includes('getImageSize(isImageInput)')
-) {
+if (source.includes(bufferCall) || source.includes(pathCall)) {
   throw new Error('Metro image-size call sites were not fully patched.');
 }
 
