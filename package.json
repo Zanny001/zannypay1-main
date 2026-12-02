@@ -53,5 +53,10 @@
     "@babel/core": "^7.20.0",
     "jest": "^29.7.0",
     "jest-expo": "~54.0.10"
+  },
+  "overrides": {
+    "electron-to-chromium": "1.5.496",
+    "image-size": "2.0.3",
+    "cross-spawn": "7.1.2"
   }
 }
