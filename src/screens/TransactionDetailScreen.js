@@ -58,22 +58,24 @@ function renderSerratedEdge(isTop) {
 
 export default function TransactionDetailScreen({ route, navigation }) {
   const { alert } = useAlert();
-  const { user, createDispute } = useWallet();
+  const { user, createDispute, fetchVtpassBillTransaction } = useWallet();
   const { txn } = route.params;
+  const [displayTxn, setDisplayTxn] = useState(txn);
   const receiptRef = useRef(null);
   const [sharing, setSharing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [statusLoading, setStatusLoading] = useState(false);
 
   // Prisma Decimal fields serialize as strings over JSON — always coerce with Number().
-  const amount = Number(txn.amount ?? 0);
-  const fee = Number(txn.fee ?? 0);
+  const amount = Number(displayTxn.amount ?? 0);
+  const fee = Number(displayTxn.fee ?? 0);
 
-  const isCredit = txn.type === 'credit';
-  const isInvoice = txn.type === 'invoice';
+  const isCredit = displayTxn.type === 'credit';
+  const isInvoice = displayTxn.type === 'invoice';
 
-  const transactionTimestamp = txn.createdAt || txn.date;
+  const transactionTimestamp = displayTxn.createdAt || displayTxn.date;
 
-  const normalizedStatus = normalizeTransactionStatus(txn.status);
+  const normalizedStatus = normalizeTransactionStatus(displayTxn.status);
   const statusLabel = TRANSACTION_STATUS_LABELS[normalizedStatus];
   const statusColor = {
     completed: colors.success,
@@ -85,11 +87,41 @@ export default function TransactionDetailScreen({ route, navigation }) {
   const statusDotColor = statusColor;
   const steps = STATUS_STEPS[normalizedStatus];
 
-  const recipientName = txn.recipientName || txn.subtitle || 'N/A';
-  const recipientBank = txn.recipientBank || txn.bank || null;
-  const recipientAccount = txn.recipientAccount || txn.accountNumber || null;
+  const recipientName = displayTxn.recipientName || displayTxn.subtitle || 'N/A';
+  const recipientBank = displayTxn.recipientBank || displayTxn.bank || null;
+  const recipientAccount = displayTxn.recipientAccount || displayTxn.accountNumber || null;
   const transactionType = describeTransactionType(txn);
-  const reference = txn.reference || txn.id;
+  const reference = displayTxn.reference || displayTxn.id;
+  const isVtpassTransaction = Boolean(displayTxn.providerRequestId) ||
+    ['airtime', 'data', 'bill_payment'].includes(String(displayTxn.category || '').toLowerCase());
+
+  const checkVtpassStatus = async () => {
+    setStatusLoading(true);
+    const result = await fetchVtpassBillTransaction(displayTxn.id);
+    setStatusLoading(false);
+    if (!result?.ok || !result.data) {
+      alert('Status unavailable', result?.error || 'We could not refresh this provider transaction. Try again shortly.', null, { type: 'error' });
+      return;
+    }
+    setDisplayTxn((current) => ({
+      ...current,
+      status: result.data.status || current.status,
+      providerStatus: result.data.providerStatus || current.providerStatus,
+      providerRequestId: result.data.requestId || current.providerRequestId,
+      providerTransactionId: result.data.providerTransactionId || current.providerTransactionId,
+      purchasedCode: result.data.purchasedCode || current.purchasedCode,
+      customerIdentifier: result.data.customer || current.customerIdentifier,
+      reference: result.data.reference || current.reference,
+    }));
+    alert(
+      result.data.status === 'completed' ? 'Purchase completed'
+        : result.data.status === 'failed' ? 'Purchase failed'
+          : 'Purchase still processing',
+      result.data.message || 'The latest VTpass status has been retrieved.',
+      null,
+      { type: result.data.status === 'completed' ? 'success' : result.data.status === 'failed' ? 'error' : 'info' },
+    );
+  };
 
   const buildReceiptHtml = () => `
     <html>
@@ -121,6 +153,8 @@ export default function TransactionDetailScreen({ route, navigation }) {
           <div class="row"><span class="label">Transaction Type</span><span class="value">${escapeHtml(transactionType)}</span></div>
           ${!isInvoice ? `<div class="row"><span class="label">Recipient</span><span class="value">${escapeHtml(recipientName)}${recipientBank ? ` (${escapeHtml(recipientBank)})` : ''}</span></div>${recipientAccount ? `<div class="row"><span class="label">Account</span><span class="value">${escapeHtml(recipientAccount)}</span></div>` : ''}` : ''}
           <div class="row"><span class="label">Reference</span><span class="value">${escapeHtml(reference)}</span></div>
+          ${displayTxn.providerTransactionId ? `<div class="row"><span class="label">Provider reference</span><span class="value">${escapeHtml(displayTxn.providerTransactionId)}</span></div>` : ''}
+          ${displayTxn.purchasedCode ? `<div class="row"><span class="label">Purchased code</span><span class="value">${escapeHtml(displayTxn.purchasedCode)}</span></div>` : ''}
           <div class="row"><span class="label">Fee</span><span class="value">${escapeHtml(formatCurrency(fee))}</span></div>
           <div class="row"><span class="label">Payer</span><span class="value">${escapeHtml(user?.name || '')} · ${escapeHtml(user?.accountNumber || '')}</span></div>
           <div class="dashed"></div>
@@ -165,7 +199,7 @@ export default function TransactionDetailScreen({ route, navigation }) {
   };
 
   const submitDispute = async (reason) => {
-    const res = await createDispute(txn.id, reason);
+    const res = await createDispute(displayTxn.id, reason);
     if (!res.ok) {
       alert('Could Not File Dispute', res.error, null, { type: 'error' });
       return;
@@ -300,6 +334,18 @@ export default function TransactionDetailScreen({ route, navigation }) {
                 <Text style={styles.detailLabel}>Reference ID</Text>
                 <Text style={[styles.detailValue, { fontSize: 11 }]}>{reference}</Text>
               </View>
+              {!!displayTxn.providerTransactionId && (
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>Provider Reference</Text>
+                  <Text selectable style={styles.detailValue}>{displayTxn.providerTransactionId}</Text>
+                </View>
+              )}
+              {!!displayTxn.purchasedCode && (
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>Purchased Code</Text>
+                  <Text selectable style={styles.detailValue}>{displayTxn.purchasedCode}</Text>
+                </View>
+              )}
               <View style={styles.detailRow}>
                 <Text style={styles.detailLabel}>Completion Time</Text>
                 <Text style={styles.detailValue}>{formatDate(transactionTimestamp)}</Text>
@@ -312,6 +358,12 @@ export default function TransactionDetailScreen({ route, navigation }) {
           {renderSerratedEdge(true)}
           {renderSerratedEdge(false)}
         </View>
+        {isVtpassTransaction && normalizedStatus === 'pending' && (
+          <TouchableOpacity style={styles.statusRefreshButton} onPress={checkVtpassStatus} disabled={statusLoading}>
+            <Ionicons name="refresh" size={17} color="#35D6F5" />
+            <Text style={styles.statusRefreshText}>{statusLoading ? 'Checking provider…' : 'Refresh provider status'}</Text>
+          </TouchableOpacity>
+        )}
       </ScrollView>
 
       <View style={styles.footer}>
@@ -376,6 +428,8 @@ const styles = StyleSheet.create({
 
   receiptFooterText: { color: '#555', fontSize: 11, textAlign: 'center', marginTop: 24 },
 
+  statusRefreshButton: { minHeight: 46, marginTop: 20, borderWidth: 1, borderColor: '#28516F', borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  statusRefreshText: { color: '#35D6F5', fontSize: 13, fontWeight: '700' },
   footer: { flexDirection: 'row', padding: 16, borderTopWidth: 1, borderTopColor: '#1B3B57', backgroundColor: '#0D0D0D' },
   footerBtn: { flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', paddingVertical: 15 },
   footerBtnText: { color: '#35D6F5', fontSize: 13, fontWeight: 'bold', marginLeft: 6 },
