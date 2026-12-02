@@ -9,7 +9,7 @@ import { useAlert } from '../context/AlertContext';
 import { formatCurrency, formatDate } from '../utils/format';
 import GradientButton from '../components/GradientButton';
 import FadeInView from '../components/FadeInView';
-import { isCompletedTransaction, normalizeTransactionStatus, TRANSACTION_STATUS_LABELS } from '../utils/transactionStatus';
+import { normalizeTransactionStatus, summarizeTransactionFlow, TRANSACTION_STATUS_LABELS } from '../utils/transactionStatus';
 
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>\"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', "'": '&#39;' }[char]));
 
@@ -33,24 +33,7 @@ export default function StatementScreen({ navigation }) {
     return (transactions || []).filter((t) => new Date(t.createdAt || t.date).getTime() >= cutoff);
   }, [transactions, range]);
 
-  const totals = useMemo(() => {
-    return filtered.reduce(
-      (acc, t) => {
-        const amt = Math.abs(Number(t.amount) || 0);
-        if (normalizeTransactionStatus(t.status) === 'pending') {
-          acc.pending += amt;
-          acc.pendingCount += 1;
-          return acc;
-        }
-        // Failed, reversed and refunded transactions are not settled cash flow.
-        if (!isCompletedTransaction(t)) return acc;
-        if (t.type === 'credit') acc.in += amt;
-        else if (t.type === 'debit') acc.out += amt;
-        return acc;
-      },
-      { in: 0, out: 0, pending: 0, pendingCount: 0 }
-    );
-  }, [filtered]);
+  const totals = useMemo(() => summarizeTransactionFlow(filtered), [filtered]);
 
   const buildStatementHtml = () => {
     const rows = filtered
