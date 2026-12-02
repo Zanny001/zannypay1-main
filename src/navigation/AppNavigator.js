@@ -52,6 +52,7 @@ import ReferralScreen from '../screens/ReferralScreen';
 import DisputesScreen from '../screens/DisputesScreen';
 import SavingsScreen from '../screens/SavingsScreen';
 import LoanScreen from '../screens/LoanScreen';
+import FinanceHubScreen from '../screens/FinanceHubScreen';
 
 
 const navigationRef = createNavigationContainerRef();
@@ -96,10 +97,10 @@ function MainTabs() {
       tabBar={(props) => <AnimatedTabBar {...props} />}
     >
       <Tab.Screen name="DashboardTab" component={DashboardScreen} options={{ title: 'Home' }} />
-      <Tab.Screen name="Cards" component={CardScreen} options={{ title: 'Cards' }} />
-      <Tab.Screen name="QRPay" component={QRPayScreen} options={{ title: 'Scan & Pay' }} />
-      <Tab.Screen name="History" component={HistoryScreen} options={{ title: 'History' }} />
-      <Tab.Screen name="Profile" component={ProfileScreen} options={{ title: 'Profile' }} />
+      <Tab.Screen name="WealthTab" component={SavingsScreen} options={{ title: 'Wealth' }} />
+      <Tab.Screen name="FinanceTab" component={FinanceHubScreen} options={{ title: 'Finance' }} />
+      <Tab.Screen name="RewardsTab" component={ReferralScreen} options={{ title: 'Rewards' }} />
+      <Tab.Screen name="Profile" component={ProfileScreen} options={{ title: 'Me' }} />
     </Tab.Navigator>
   );
 }
