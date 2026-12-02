@@ -16,6 +16,7 @@ import Avatar from '../components/Avatar';
 import Skeleton from '../components/Skeleton';
 import AnimatedNumber from '../components/AnimatedNumber';
 import PressableScale from '../components/PressableScale';
+import { normalizeTransactionStatus, TRANSACTION_STATUS_LABELS } from '../utils/transactionStatus';
 
 // Tier 1 — big, labeled cards for the highest-frequency money-movement
 // actions. Continuation request: competitor home screens (OPay, PalmPay)
@@ -121,6 +122,14 @@ export default function DashboardScreen({ navigation }) {
   const showReceiptCard = !isFocusMode && transactions?.length > 0;
   const latestTransaction = showReceiptCard ? transactions[0] : null;
   const recentActivityList = showReceiptCard ? transactions.slice(1, 6) : transactions?.slice(0, isFocusMode ? 10 : 5) || [];
+  const latestStatus = normalizeTransactionStatus(latestTransaction?.status);
+  const latestStatusColor = {
+    completed: theme.success,
+    pending: theme.warning,
+    failed: theme.danger,
+    reversed: theme.warning,
+    refunded: theme.info,
+  }[latestStatus];
 
   // Promo carousel — every card here is built from data the app already
   // has for this specific user, never a placeholder number. A card only
@@ -323,8 +332,8 @@ export default function DashboardScreen({ navigation }) {
             activeOpacity={0.8}
           >
             <View style={styles.receiptTopRow}>
-              <Text style={[styles.receiptStatus, { color: latestTransaction.status === 'failed' ? theme.danger : theme.success }]}>
-                {latestTransaction.status === 'completed' ? 'Successful' : latestTransaction.status === 'failed' ? 'Failed' : 'Pending'}
+              <Text style={[styles.receiptStatus, { color: latestStatusColor }]}>
+                {TRANSACTION_STATUS_LABELS[latestStatus]}
               </Text>
               <Text style={[styles.receiptDate, { color: theme.textMuted }]}>{formatDate(latestTransaction.createdAt)}</Text>
             </View>
