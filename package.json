@@ -9,7 +9,8 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "test": "jest --forceExit"
+    "test": "jest --forceExit",
+    "postinstall": "node scripts/patch-metro-image-size.cjs"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",
@@ -55,6 +56,6 @@
     "jest-expo": "~54.0.10"
   },
   "overrides": {
-    "image-size": "npm:image-size-safe@2.0.3"
+    "image-size": "2.3.0"
   }
 }
