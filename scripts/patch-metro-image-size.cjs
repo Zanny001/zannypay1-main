@@ -18,13 +18,9 @@ if (!fs.existsSync(metroAssetsPath)) {
 let source = fs.readFileSync(metroAssetsPath, 'utf8');
 const helper = `
 function getImageSizeFromInput(input) {
-  // Metro passes both filesystem paths and Node Buffers. image-size v2
-  // consumes byte buffers/ArrayBuffers, not Metro's legacy path-string input.
+  // Metro passes filesystem paths for ordinary assets, while image-size v2
+  // requires byte data. Preserve Node's Buffer (a Uint8Array) for the parser.
   const bytes = typeof input === 'string' ? fs.readFileSync(input) : input;
-  if (ArrayBuffer.isView(bytes)) {
-    const { buffer, byteOffset, byteLength } = bytes;
-    return getImageSize(buffer.slice(byteOffset, byteOffset + byteLength));
-  }
   return getImageSize(bytes);
 }
 `;
