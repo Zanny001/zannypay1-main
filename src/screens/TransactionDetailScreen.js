@@ -223,12 +223,18 @@ export default function TransactionDetailScreen({ route, navigation }) {
 
             <View style={styles.cardHeader}>
               <Text style={styles.amount}>
-                {isInvoice ? '' : isCredit ? '+' : '-'}
+                {isInvoice ? '' : normalizedStatus === 'completed' || normalizedStatus === 'pending' || (normalizedStatus === 'refunded' && isCredit) ? (isCredit ? '+' : '-') : ''}
                 {formatCurrency(amount)}
               </Text>
               <View style={[styles.statusBadge, { backgroundColor: `${statusColor}22` }]}>
                 <Ionicons
-                  name={normalizedStatus === 'failed' ? 'close-circle' : normalizedStatus === 'pending' ? 'time' : 'checkmark-circle'}
+                  name={
+                    normalizedStatus === 'failed' ? 'close-circle'
+                      : normalizedStatus === 'pending' ? 'time'
+                        : normalizedStatus === 'reversed' ? 'refresh-circle'
+                          : normalizedStatus === 'refunded' ? 'arrow-undo-circle'
+                            : 'checkmark-circle'
+                  }
                   size={14}
                   color={statusColor}
                 />
