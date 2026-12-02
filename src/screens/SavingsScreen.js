@@ -88,9 +88,17 @@ export default function SavingsScreen({ navigation }) {
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
       <View style={styles.header}>
         <Text style={[styles.headerTitle, { color: theme.text }]}>Wealth</Text>
-        <TouchableOpacity onPress={() => setCreateVisible(true)}>
-          <Ionicons name="add-circle-outline" size={26} color={theme.primary} />
-        </TouchableOpacity>
+        <View style={styles.headerActions}>
+          <TouchableOpacity onPress={() => navigation.navigate('Cards')} style={styles.headerAction} accessibilityRole="button" accessibilityLabel="Open cards">
+            <Ionicons name="card-outline" size={22} color={theme.text} />
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => navigation.navigate('Statement')} style={styles.headerAction} accessibilityRole="button" accessibilityLabel="Open statements">
+            <Ionicons name="document-text-outline" size={22} color={theme.text} />
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => setCreateVisible(true)} style={styles.headerAction} accessibilityRole="button" accessibilityLabel="Create savings goal">
+            <Ionicons name="add-circle-outline" size={25} color={theme.primary} />
+          </TouchableOpacity>
+        </View>
       </View>
 
       <ScrollView style={styles.scrollContainer} showsVerticalScrollIndicator={false}>
@@ -266,6 +274,8 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   header: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 20, paddingBottom: 15, alignItems: 'center' },
   headerTitle: { fontSize: 22, fontWeight: '800' },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  headerAction: { minWidth: 30, minHeight: 36, alignItems: 'center', justifyContent: 'center' },
   scrollContainer: { paddingHorizontal: 20 },
   assetsContainer: { borderRadius: 20, padding: 20, marginBottom: 25 },
   assetsHeader: { flexDirection: 'row', justifyContent: 'space-between' },
