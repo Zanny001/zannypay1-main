@@ -31,6 +31,7 @@ export default function HistoryScreen({ navigation }) {
   const sections = useMemo(() => groupTransactionsByMonth(filtered), [filtered]);
 
   const totals = useMemo(() => summarizeTransactionFlow(filtered), [filtered]);
+  const hasActiveFilters = Boolean(searchQuery.trim()) || dateRange !== 'all' || flowFilter !== 'all' || categoryFilter !== 'All Categories';
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -150,6 +151,20 @@ export default function HistoryScreen({ navigation }) {
             </View>
             <Text style={[styles.emptyTitle, { color: theme.text }]}>No Records Found</Text>
             <Text style={[styles.emptySub, { color: theme.textMuted }]}>Nothing matches these filters yet.</Text>
+            {hasActiveFilters && (
+              <TouchableOpacity
+                onPress={() => {
+                  setSearchQuery('');
+                  setDateRange('all');
+                  setFlowFilter('all');
+                  setCategoryFilter('All Categories');
+                }}
+                style={[styles.clearFiltersButton, { backgroundColor: theme.surface, borderColor: theme.border }]}
+                accessibilityRole="button"
+              >
+                <Text style={[styles.clearFiltersText, { color: theme.primary }]}>Clear filters</Text>
+              </TouchableOpacity>
+            )}
           </View>
         }
       />
@@ -211,6 +226,8 @@ const styles = StyleSheet.create({
   emptyIconWrap: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', marginBottom: 20 },
   emptyTitle: { fontSize: 18, fontWeight: '800', marginBottom: 10 },
   emptySub: { fontSize: 14, textAlign: 'center', lineHeight: 22 },
+  clearFiltersButton: { marginTop: 16, paddingHorizontal: 18, paddingVertical: 10, borderRadius: 12, borderWidth: 1 },
+  clearFiltersText: { fontSize: 12, fontWeight: '800' },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
   modalContent: { height: '75%', borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' },
   modalHeaderClose: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1 },
