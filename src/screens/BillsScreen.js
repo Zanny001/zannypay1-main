@@ -215,6 +215,15 @@ export default function BillsScreen({ navigation, route }) {
     setPin('');
     if (result?.ok && result.data) {
       setPurchaseResult(result.data);
+      const receiptTxn = buildVtpassTransactionSnapshot(result.data, {
+        category: 'bill_payment',
+        title: service?.name || activeCategory?.label || 'Bill payment',
+        amount: selectedAmount,
+      });
+      if (receiptTxn) {
+        navigation.navigate('TransactionDetail', { txn: receiptTxn });
+        return;
+      }
       alert(result.data.status === 'completed' ? 'Payment successful' : result.data.status === 'failed' ? 'Payment failed' : 'Payment processing',
         result.data.message || 'The provider status has been recorded.', null,
         { type: result.data.status === 'completed' ? 'success' : result.data.status === 'failed' ? 'error' : 'info' });
@@ -235,6 +244,15 @@ export default function BillsScreen({ navigation, route }) {
       return;
     }
     setPurchaseResult(result.data);
+    const receiptTxn = buildVtpassTransactionSnapshot(result.data, {
+      category: 'bill_payment',
+      title: service?.name || activeCategory?.label || 'Bill payment',
+      amount: selectedAmount,
+    });
+    if (receiptTxn) {
+      navigation.navigate('TransactionDetail', { txn: receiptTxn });
+      return;
+    }
     alert(result.data.status === 'completed' ? 'Payment completed' : result.data.status === 'failed' ? 'Payment failed' : 'Still processing',
       result.data.message || 'The latest provider status has been retrieved.', null,
       { type: result.data.status === 'completed' ? 'success' : result.data.status === 'failed' ? 'error' : 'info' });
