@@ -217,6 +217,8 @@ export default function TransactionDetailScreen({ route, navigation }) {
       <head>
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <style>
+          * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+          @page { margin: 12mm; }
           body { font-family: -apple-system, Helvetica, Arial, sans-serif; background: ${receiptPalette.page}; padding: 0; margin: 0; color: ${receiptPalette.text}; }
           .card { max-width: 480px; margin: 30px auto; background: ${receiptPalette.card}; border: 1px solid ${receiptPalette.border}; border-radius: 20px; padding: 32px; color: ${receiptPalette.text}; }
           .logo-row { display: flex; align-items: center; margin-bottom: 24px; }
