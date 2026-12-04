@@ -78,6 +78,7 @@ export default function TransactionDetailScreen({ route, navigation }) {
   // Prisma Decimal fields serialize as strings over JSON — always coerce with Number().
   const amount = Number(displayTxn.amount ?? 0);
   const fee = Number(displayTxn.fee ?? 0);
+  const hasCustomerFee = Number.isFinite(fee) && fee > 0;
   const isDebit = displayTxn.type === 'debit';
 
   const isCredit = displayTxn.type === 'credit';
@@ -214,7 +215,7 @@ export default function TransactionDetailScreen({ route, navigation }) {
           ${displayTxn.providerLastCheckedAt ? `<div class="row"><span class="label">Last provider check</span><span class="value">${escapeHtml(formatDate(displayTxn.providerLastCheckedAt))}</span></div>` : ''}
           ${isDebit ? `<div class="row"><span class="label">Total debited</span><span class="value">${escapeHtml(formatCurrency(totalDebited))}</span></div>` : ''}
           ${displayTxn.purchasedCode ? `<div class="row"><span class="label">Purchased code</span><span class="value">${escapeHtml(displayTxn.purchasedCode)}</span></div>` : ''}
-          <div class="row"><span class="label">Fee</span><span class="value">${escapeHtml(formatCurrency(fee))}</span></div>
+          ${hasCustomerFee ? `<div class="row"><span class="label">Service fee</span><span class="value">${escapeHtml(formatCurrency(fee))}</span></div>` : ''}
           <div class="row"><span class="label">Payer</span><span class="value">${escapeHtml(user?.name || '')}${payerAccount ? ` · ZannyPay ${escapeHtml(payerAccount)}` : ''}</span></div>
           <div class="dashed"></div>
           <div class="footer-text">Enjoy seamless, secure transfers with ZannyPay.</div>
@@ -406,9 +407,9 @@ export default function TransactionDetailScreen({ route, navigation }) {
                 </View>
               </View>
 
-              {!isInvoice && (
+              {hasCustomerFee && (
                 <View style={styles.detailRow}>
-                  <Text style={styles.detailLabel}>Fee</Text>
+                  <Text style={styles.detailLabel}>Service fee</Text>
                   <Text style={styles.detailValue}>{formatCurrency(fee)}</Text>
                 </View>
               )}
