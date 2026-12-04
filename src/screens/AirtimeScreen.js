@@ -45,11 +45,17 @@ export default function AirtimeScreen({ navigation, route }) {
 
   useEffect(() => {
     let alive = true;
-    fetchVtpassBillStatus().then((result) => {
-      if (!alive) return;
-      setPurchaseEnabled(result.ok && result.enabled === true);
-      setPurchaseGateLoading(false);
-    });
+    fetchVtpassBillStatus()
+      .then((result) => {
+        if (!alive) return;
+        setPurchaseEnabled(result.ok && result.enabled === true);
+      })
+      .catch(() => {
+        if (alive) setPurchaseEnabled(false);
+      })
+      .finally(() => {
+        if (alive) setPurchaseGateLoading(false);
+      });
     return () => { alive = false; };
   }, [fetchVtpassBillStatus]);
 
@@ -67,7 +73,16 @@ export default function AirtimeScreen({ navigation, route }) {
     setSelectedPlan(null);
     setAmount('');
     (async () => {
-      const result = await fetchVtpassServices(identifier);
+      let result;
+      try {
+        result = await fetchVtpassServices(identifier);
+      } catch (error) {
+        if (alive) {
+          setCatalogueError(error?.message || 'VTpass catalogue is unavailable. Check the backend provider configuration.');
+          setCatalogueLoading(false);
+        }
+        return;
+      }
       if (!alive) return;
       if (!result?.ok) {
         setCatalogueError(result?.error || 'Unable to load the provider catalogue.');
@@ -90,7 +105,16 @@ export default function AirtimeScreen({ navigation, route }) {
     setCatalogueLoading(true);
     setCatalogueError('');
     (async () => {
-      const result = await fetchVtpassVariations(selectedService.serviceID);
+      let result;
+      try {
+        result = await fetchVtpassVariations(selectedService.serviceID);
+      } catch (error) {
+        if (alive) {
+          setCatalogueError(error?.message || 'VTpass data plans are unavailable. Check the backend provider configuration.');
+          setCatalogueLoading(false);
+        }
+        return;
+      }
       if (!alive) return;
       if (!result?.ok) {
         setCatalogueError(result?.error || 'Unable to load data plans.');
@@ -312,9 +336,9 @@ export default function AirtimeScreen({ navigation, route }) {
         <View style={[styles.notice, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <Ionicons name="shield-checkmark-outline" size={21} color={theme.primary} />
           <View style={{ flex: 1 }}>
-            <Text style={[styles.noticeTitle, { color: theme.text }]}>Live VTpass catalogue · sandbox only</Text>
+            <Text style={[styles.noticeTitle, { color: theme.text }]}>VTpass catalogue · purchases restricted</Text>
             <Text style={[styles.noticeText, { color: theme.textMuted }]}>
-              Plans and airtime limits are loaded from the authenticated backend. Wallet purchases are disabled until sandbox fulfilment and reconciliation are verified.
+              Catalogue availability is controlled by the authenticated backend. Wallet purchases stay disabled until the configured provider environment, sandbox fulfilment and reconciliation are verified.
             </Text>
           </View>
         </View>
@@ -365,7 +389,7 @@ export default function AirtimeScreen({ navigation, route }) {
         ) : catalogueError ? (
           <View style={[styles.stateCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <Text style={[styles.stateText, { color: theme.text }]}>{catalogueError}</Text>
-            <TouchableOpacity onPress={() => setReloadKey((value) => value + 1)}><Text style={{ color: theme.primary, fontWeight: '700', marginTop: 10 }}>Retry by switching tab and back</Text></TouchableOpacity>
+            <TouchableOpacity onPress={() => setReloadKey((value) => value + 1)}><Text style={{ color: theme.primary, fontWeight: '700', marginTop: 10 }}>Retry catalogue request</Text></TouchableOpacity>
           </View>
         ) : !serviceAvailable ? (
           <View style={[styles.stateCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
