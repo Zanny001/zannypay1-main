@@ -133,6 +133,7 @@ export default function HistoryScreen({ navigation }) {
           <Text style={[styles.filterText, { color: theme.textMuted }]} numberOfLines={1}>{categoryFilter}</Text>
           <Ionicons name="funnel-outline" size={13} color={theme.textMuted} style={{ marginLeft: 4 }} />
         </TouchableOpacity>
+      </ScrollView>
       </View>
 
       <SectionList
