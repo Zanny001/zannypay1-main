@@ -59,6 +59,11 @@ export function filterTransactions(transactions, options = {}) {
       txn?.providerServiceId,
       txn?.providerRequestId,
       txn?.providerTransactionId,
+      txn?.amount,
+      txn?.totalDebited,
+      txn?.status,
+      txn?.providerStatus,
+      txn?.createdAt,
     ].filter(Boolean).join(' ').toLowerCase();
     return searchable.includes(query);
   });
