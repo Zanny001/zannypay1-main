@@ -20,6 +20,7 @@ import { normalizeTransactionStatus, TRANSACTION_STATUS_LABELS } from '../utils/
 import { mergeVtpassReceipt } from '../utils/vtpassReceipt';
 import { maskReceiptIdentifier } from '../utils/receiptPrivacy';
 import { buildReceiptTimeline } from '../utils/receiptTimeline';
+import { canRefreshVtpassTransaction } from '../utils/vtpassStatusRefresh';
 
 const { width } = Dimensions.get('window');
 
@@ -99,6 +100,7 @@ export default function TransactionDetailScreen({ route, navigation }) {
   const category = String(displayTxn.category || '').toLowerCase();
   const isExternalBankTransfer = category === 'external_bank_transfer';
   const hasVtpassReference = Boolean(displayTxn.providerRequestId || displayTxn.providerServiceId);
+  const canRefreshProviderStatus = canRefreshVtpassTransaction(displayTxn);
   const isVtpassTransaction = hasVtpassReference ||
     ['airtime', 'data', 'bill_payment'].includes(category);
   const recipientName = displayTxn.recipientName ||
@@ -126,7 +128,7 @@ export default function TransactionDetailScreen({ route, navigation }) {
   // provider request ID and never submits a second purchase from this path.
   useEffect(() => {
     let active = true;
-    if (!hasVtpassReference || normalizedStatus !== 'pending' || !displayTxn.id) {
+    if (!canRefreshProviderStatus || normalizedStatus !== 'pending' || !displayTxn.id) {
       return () => {
         active = false;
       };
@@ -149,7 +151,7 @@ export default function TransactionDetailScreen({ route, navigation }) {
     return () => {
       active = false;
     };
-  }, [displayTxn.id, fetchVtpassBillTransaction, hasVtpassReference, normalizedStatus]);
+  }, [displayTxn.id, fetchVtpassBillTransaction, canRefreshProviderStatus, normalizedStatus]);
 
   const checkVtpassStatus = async () => {
     setStatusLoading(true);
@@ -463,7 +465,7 @@ export default function TransactionDetailScreen({ route, navigation }) {
           {renderSerratedEdge(true)}
           {renderSerratedEdge(false)}
         </View>
-        {isVtpassTransaction && hasVtpassReference && normalizedStatus === 'pending' && (
+        {isVtpassTransaction && canRefreshProviderStatus && normalizedStatus === 'pending' && (
           <TouchableOpacity style={styles.statusRefreshButton} onPress={checkVtpassStatus} disabled={statusLoading}>
             <Ionicons name="refresh" size={17} color="#35D6F5" />
             <Text style={styles.statusRefreshText}>{statusLoading ? 'Checking provider…' : 'Refresh provider status'}</Text>
