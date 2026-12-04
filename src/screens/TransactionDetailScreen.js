@@ -23,9 +23,10 @@ import { maskReceiptIdentifier } from '../utils/receiptPrivacy';
 import { buildReceiptTimeline } from '../utils/receiptTimeline';
 import { canRefreshVtpassTransaction } from '../utils/vtpassStatusRefresh';
 import { useTheme } from '../context/ThemeContext';
-import { isTrustedBankLogoUrl, resolveNigerianBankLogo } from '../utils/bankBranding';
+import { getBankIdentity, isTrustedBankLogoUrl, resolveNigerianBankLogo } from '../utils/bankBranding';
 
 const BRAND_LOGO = require('../../assets/icon.png');
+const BRAND_LOGO_PRINT_URI = 'https://raw.githubusercontent.com/Zanny001/zannypay1-main/df9285938c01d930d676e5d72f2ecbbf352fac8f/assets/icon.png';
 
 const { width } = Dimensions.get('window');
 
