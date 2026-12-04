@@ -170,6 +170,15 @@ export default function AirtimeScreen({ navigation, route }) {
     setPin('');
     if (result?.ok && result.data) {
       setPurchaseResult(result.data);
+      const receiptTxn = buildVtpassTransactionSnapshot(result.data, {
+        category: activeTab === 'Airtime' ? 'airtime' : 'data',
+        title: `${provider} ${activeTab}`,
+        amount: selectedAmount,
+      });
+      if (receiptTxn) {
+        navigation.navigate('TransactionDetail', { txn: receiptTxn });
+        return;
+      }
       if (result.data.status === 'completed') {
         alert('Purchase successful', result.data.message || 'Your purchase has been completed.', null, { type: 'success' });
       } else if (result.data.status === 'failed') {
@@ -198,6 +207,15 @@ export default function AirtimeScreen({ navigation, route }) {
       return;
     }
     setPurchaseResult(result.data);
+    const receiptTxn = buildVtpassTransactionSnapshot(result.data, {
+      category: activeTab === 'Airtime' ? 'airtime' : 'data',
+      title: `${provider} ${activeTab}`,
+      amount: selectedAmount,
+    });
+    if (receiptTxn) {
+      navigation.navigate('TransactionDetail', { txn: receiptTxn });
+      return;
+    }
     if (result.data?.status === 'completed') {
       alert('Purchase successful', result.data.message || 'The provider confirmed your purchase.', null, { type: 'success' });
     } else if (result.data?.status === 'failed') {
