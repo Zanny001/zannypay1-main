@@ -23,6 +23,7 @@ import { maskReceiptIdentifier } from '../utils/receiptPrivacy';
 import { buildReceiptTimeline } from '../utils/receiptTimeline';
 import { canRefreshVtpassTransaction } from '../utils/vtpassStatusRefresh';
 import { useTheme } from '../context/ThemeContext';
+import { isTrustedBankLogoUrl, resolveNigerianBankLogo } from '../utils/bankBranding';
 
 const BRAND_LOGO = require('../../assets/icon.png');
 
@@ -80,6 +81,8 @@ export default function TransactionDetailScreen({ route, navigation }) {
   const [sharing, setSharing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [statusLoading, setStatusLoading] = useState(false);
+  const [resolvedBankLogoUri, setResolvedBankLogoUri] = useState(null);
+  const [bankLogoFailed, setBankLogoFailed] = useState(false);
 
   // Prisma Decimal fields serialize as strings over JSON — always coerce with Number().
   const amount = Number(displayTxn.amount ?? 0);
@@ -129,10 +132,25 @@ export default function TransactionDetailScreen({ route, navigation }) {
   const providerReference = displayTxn.providerTransactionId || displayTxn.providerTransferId || null;
   const totalDebited = Number(displayTxn.totalDebited ?? (amount + fee));
   const rawBankLogoUri = displayTxn.recipientBankLogo || displayTxn.bankLogoUrl || displayTxn.bankLogo || null;
-  const bankLogoUri = typeof rawBankLogoUri === 'string' && /^https?:\/\//i.test(rawBankLogoUri)
-    ? rawBankLogoUri
-    : null;
+  const bankCode = String(
+    displayTxn.bankCode || displayTxn.recipientBankCode || displayTxn.metadata?.bankCode ||
+    String(displayTxn.subtitle || '').match(/^(\\d{2,8})/)?.[1] || '',
+  ).trim();
+  const bankLogoUri = isTrustedBankLogoUrl(rawBankLogoUri) ? rawBankLogoUri : resolvedBankLogoUri;
   const bankMonogram = String(recipientBank || 'Bank').trim().slice(0, 2).toUpperCase();
+
+  useEffect(() => {
+    let active = true;
+    setBankLogoFailed(false);
+    if (!isExternalBankTransfer || (!recipientBank && !bankCode)) {
+      setResolvedBankLogoUri(null);
+      return () => { active = false; };
+    }
+    resolveNigerianBankLogo(recipientBank, bankCode).then((logoUri) => {
+      if (active) setResolvedBankLogoUri(logoUri);
+    });
+    return () => { active = false; };
+  }, [isExternalBankTransfer, recipientBank, bankCode]);
 
   // Requery pending VTpass transactions when their receipt is opened. This
   // keeps the receipt/history current without requiring the customer to know
@@ -224,7 +242,7 @@ export default function TransactionDetailScreen({ route, navigation }) {
           <div class="date">${escapeHtml(formatDate(transactionTimestamp))}</div>
           <div class="dashed"></div>
           <div class="row"><span class="label">Transaction Type</span><span class="value">${escapeHtml(transactionType)}</span></div>
-          ${isExternalBankTransfer ? `<div class="row"><span class="label">Beneficiary</span><span class="value">${escapeHtml(recipientName)}</span></div><div class="row"><span class="label">Bank</span><span class="bank-identity">${bankLogoUri ? `<img class="bank-logo" src="${escapeHtml(bankLogoUri)}" alt="" />` : `<span class="bank-mark">${escapeHtml(bankMonogram)}</span>`}${escapeHtml(recipientBank || 'Bank transfer')}</span></div>${recipientAccount ? `<div class="row"><span class="label">Account number</span><span class="value">${escapeHtml(recipientAccount)}</span></div>` : ''}` : ''}
+          ${isExternalBankTransfer ? `<div class="row"><span class="label">Beneficiary</span><span class="value">${escapeHtml(recipientName)}</span></div><div class="row"><span class="label">Bank</span><span class="bank-identity">${bankLogoUri ? `<img class="bank-logo" src="${escapeHtml(bankLogoUri)}" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex'"/><span class="bank-mark" style="display:none">${escapeHtml(bankMonogram)}</span>` : `<span class="bank-mark">${escapeHtml(bankMonogram)}</span>`}${escapeHtml(recipientBank || 'Bank transfer')}</span></div>${recipientAccount ? `<div class="row"><span class="label">Account number</span><span class="value">${escapeHtml(recipientAccount)}</span></div>` : ''}` : ''}
           ${isVtpassTransaction ? `<div class="row"><span class="label">Service provider</span><span class="value">${escapeHtml(providerName || 'Service provider')}</span></div><div class="row"><span class="label">Product / service</span><span class="value">${escapeHtml(providerService)}</span></div>${recipientAccount ? `<div class="row"><span class="label">Customer / recipient</span><span class="value">${escapeHtml(recipientAccount)}</span></div>` : ''}` : ''}
           <div class="row"><span class="label">Reference</span><span class="value">${escapeHtml(reference)}</span></div>
           ${providerReference ? `<div class="row"><span class="label">Provider reference</span><span class="value">${escapeHtml(providerReference)}</span></div>` : ''}
@@ -388,8 +406,8 @@ export default function TransactionDetailScreen({ route, navigation }) {
                   <View style={[styles.detailRow, { borderBottomColor: theme.border }]}>
                     <Text style={[styles.detailLabel, { color: theme.textMuted }]}>Destination bank</Text>
                     <View style={styles.bankIdentity}>
-                      {bankLogoUri ? (
-                        <Image source={{ uri: bankLogoUri }} style={styles.bankLogo} resizeMode="contain" />
+                      {bankLogoUri && !bankLogoFailed ? (
+                        <Image source={{ uri: bankLogoUri }} style={styles.bankLogo} resizeMode="contain" onError={() => setBankLogoFailed(true)} accessibilityLabel={`${recipientBank || 'Recipient bank'} logo`} />
                       ) : (
                         <View style={[styles.bankLogoFallback, { backgroundColor: theme.surfaceAlt }]}>
                           <Text style={[styles.bankMonogram, { color: theme.primary }]}>{bankMonogram}</Text>
