@@ -13,7 +13,7 @@ function normalizeBankName(value) {
 export function isTrustedBankLogoUrl(value) {
   return typeof value === 'string'
     && value.startsWith(BANK_LOGO_CDN_PREFIX)
-    && !/[<>"'\\s]/.test(value);
+    && !/[<>"'\s]/.test(value);
 }
 
 export function findBankLogo(index, bankName, bankCode) {
