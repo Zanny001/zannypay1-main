@@ -1,0 +1,42 @@
+import {
+  findBankLogo,
+  isTrustedBankLogoUrl,
+} from '../src/utils/bankBranding';
+
+const accessLogo = 'https://cdn.jsdelivr.net/gh/Nigerian-Bank-Logos/ng-bank-logos@main/logos/ngn/png/commercial-banks/Access%20Bank%20Nigeria.png';
+
+describe('Nigerian bank logo resolution', () => {
+  const index = {
+    banks: [
+      {
+        name: 'Access Bank Nigeria',
+        aliases: ['Access Bank'],
+        bankCode: '000014',
+        scCode: '044',
+        logos: { png: accessLogo },
+      },
+      {
+        name: 'Unknown MFB',
+        aliases: [],
+        bankCode: '090000',
+        logos: { png: 'https://cdn.jsdelivr.net/gh/Nigerian-Bank-Logos/ng-bank-logos@main/logos/_default.png' },
+      },
+    ],
+  };
+
+  it('resolves bank marks by provider bank code or exact alias', () => {
+    expect(findBankLogo(index, 'Other label', '000014')).toBe(accessLogo);
+    expect(findBankLogo(index, 'Access Bank')).toBe(accessLogo);
+  });
+
+  it('does not return the shared placeholder for institutions without a real logo', () => {
+    expect(findBankLogo(index, 'Unknown MFB', '090000')).toBeNull();
+  });
+
+  it('rejects arbitrary remote URLs and non-CDN paths', () => {
+    expect(isTrustedBankLogoUrl(accessLogo)).toBe(true);
+    expect(isTrustedBankLogoUrl('https://evil.example/logo.png')).toBe(false);
+    expect(isTrustedBankLogoUrl('https://cdn.jsdelivr.net/gh/Nigerian-Bank-Logos/ng-bank-logos@main/logos/_default.png')).toBe(false);
+    expect(isTrustedBankLogoUrl('javascript:alert(1)')).toBe(false);
+  });
+});
