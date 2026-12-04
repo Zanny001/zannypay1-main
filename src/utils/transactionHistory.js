@@ -1,3 +1,5 @@
+import { normalizeTransactionStatus } from './transactionStatus';
+
 const CATEGORY_EXCLUSIONS = new Set([
   'transfer',
   'external_bank_transfer',
@@ -63,6 +65,8 @@ export function filterTransactions(transactions, options = {}) {
       txn?.totalDebited,
       txn?.status,
       txn?.providerStatus,
+      normalizeTransactionStatus(txn?.status),
+      normalizeTransactionStatus(txn?.providerStatus),
       txn?.createdAt,
     ].filter(Boolean).join(' ').toLowerCase();
     return searchable.includes(query);
