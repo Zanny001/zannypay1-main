@@ -87,8 +87,8 @@ function MyCodeTab({ user, theme }) {
             <QRCode value={qrPayload} size={180} color="#071A2D" backgroundColor="#FFFFFF" />
           ) : (
             <View style={styles.qrUnavailable}>
-              <Ionicons name="qr-code-outline" size={56} color={colors.textMuted} />
-              <Text style={styles.codeCaption}>Your account code is not available yet</Text>
+              <Ionicons name="qr-code-outline" size={56} color={theme.textMuted} />
+              <Text style={[styles.codeCaption, { color: theme.textMuted }]}>Your account code is not available yet</Text>
             </View>
           )}
           <Text style={[styles.codeCaption, { color: theme.textMuted }]}>Scan to pay instantly</Text>
