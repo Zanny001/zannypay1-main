@@ -1,8 +1,8 @@
 // Nigerian bank marks are sourced from the MIT-licensed Nigerian Bank Logos
 // catalog. Only its PNG CDN path is accepted; untrusted transaction URLs are
 // never rendered as remote images.
-const BANK_LOGO_CDN_PREFIX = 'https://cdn.jsdelivr.net/gh/Nigerian-Bank-Logos/ng-bank-logos@main/logos/ngn/png/';
-const BANK_INDEX_URL = 'https://cdn.jsdelivr.net/gh/Nigerian-Bank-Logos/ng-bank-logos@main/dist/banks_NGN.json';
+const BANK_LOGO_CDN_PREFIX = 'https://cdn.jsdelivr.net/gh/Nigerian-Bank-Logos/ng-bank-logos@c843d5f6b3ca87d94d17807baf1b92e9398a61a5/logos/ngn/png/';
+const BANK_INDEX_URL = 'https://cdn.jsdelivr.net/gh/Nigerian-Bank-Logos/ng-bank-logos@c843d5f6b3ca87d94d17807baf1b92e9398a61a5/dist/banks_NGN.json';
 
 let bankIndexPromise = null;
 
