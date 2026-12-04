@@ -312,9 +312,9 @@ export default function AirtimeScreen({ navigation, route }) {
         <View style={[styles.notice, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <Ionicons name="shield-checkmark-outline" size={21} color={theme.primary} />
           <View style={{ flex: 1 }}>
-            <Text style={[styles.noticeTitle, { color: theme.text }]}>Live VTpass catalogue · sandbox only</Text>
+            <Text style={[styles.noticeTitle, { color: theme.text }]}>VTpass catalogue · purchases protected</Text>
             <Text style={[styles.noticeText, { color: theme.textMuted }]}>
-              Plans and airtime limits are loaded from the authenticated backend. Wallet purchases are disabled until sandbox fulfilment and reconciliation are verified.
+              Plans and airtime limits are loaded from the authenticated backend. Wallet purchases stay disabled until the provider environment, fulfilment and reconciliation checks are verified.
             </Text>
           </View>
         </View>
@@ -519,7 +519,7 @@ export default function AirtimeScreen({ navigation, route }) {
         ) : (
           <View style={[styles.disabledAction, { backgroundColor: theme.surfaceAlt, borderColor: theme.border }]}>
             <Ionicons name="shield-checkmark-outline" size={18} color={theme.textMuted} />
-            <Text style={[styles.disabledActionText, { color: theme.textMuted }]}>Sandbox purchases are paused until the backend purchase and reconciliation checks are verified.</Text>
+            <Text style={[styles.disabledActionText, { color: theme.textMuted }]}>Purchases are paused until the backend provider configuration, fulfilment and reconciliation checks are verified.</Text>
           </View>
         )}
 
