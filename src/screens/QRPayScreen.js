@@ -216,7 +216,7 @@ export default function QRPayScreen({ navigation }) {
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={24} color={theme.text} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: theme.text }]}>Zanny Code</Text>
+        <Text style={[styles.headerTitle, { color: theme.text }]}>Scan &amp; Pay</Text>
         <View style={{ width: 40 }} />
       </View>
 
