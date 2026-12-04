@@ -92,15 +92,15 @@ function CardFace({ card, revealed, holderName }) {
   );
 }
 
-function AddCardTile({ onPress }) {
+function AddCardTile({ onPress, theme }) {
   return (
-    <PressableScale onPress={onPress} style={styles.addCardTile}>
-      <View style={styles.addCardInner}>
-        <View style={styles.addCardIconWrap}>
-          <Ionicons name="add" size={28} color={colors.primary} />
+    <PressableScale onPress={onPress} style={[styles.addCardTile, { backgroundColor: theme.surface }]} accessibilityRole="button" accessibilityLabel="Add a card">
+      <View style={[styles.addCardInner, { borderColor: theme.border }]}>
+        <View style={[styles.addCardIconWrap, { backgroundColor: `${theme.primary}18` }]}>
+          <Ionicons name="add" size={28} color={theme.primary} />
         </View>
-        <Text style={styles.addCardText}>Add a Card</Text>
-        <Text style={styles.addCardSubtext}>Request new or link existing</Text>
+        <Text style={[styles.addCardText, { color: theme.text }]}>Add a Card</Text>
+        <Text style={[styles.addCardSubtext, { color: theme.textMuted }]}>Request new or link existing</Text>
       </View>
     </PressableScale>
   );
@@ -378,6 +378,11 @@ export default function CardScreen({ navigation }) {
             </View>
           </View>
 
+          <View style={[styles.securityBanner, { backgroundColor: theme.surfaceAlt }]}>
+            <Ionicons name="shield-checkmark-outline" size={17} color={theme.primary} />
+            <Text style={[styles.securityBannerText, { color: theme.textMuted }]}>Card details stay masked until you authenticate. Revealed details hide automatically.</Text>
+          </View>
+
           {/* ---------- Carousel ---------- */}
           <Animated.ScrollView
             ref={scrollRef}
@@ -395,7 +400,7 @@ export default function CardScreen({ navigation }) {
                 <CardFace card={card} revealed={showDetails && i === activeIndex} holderName={user?.name} />
               </View>
             ))}
-            <AddCardTile onPress={openAddCardChoice} />
+            <AddCardTile onPress={openAddCardChoice} theme={theme} />
           </Animated.ScrollView>
 
           {/* Dot pagination — only meaningful with 2+ real cards */}
@@ -433,14 +438,14 @@ export default function CardScreen({ navigation }) {
                   <Text style={[styles.actionLabel, { color: theme.textMuted }]}>{showDetails ? 'Hide' : 'Reveal'}</Text>
                 </PressableScale>
 
-                <PressableScale style={styles.actionBtn} onPress={handleSetDefault} disabled={activeCard.isDefault}>
+                <PressableScale style={styles.actionBtn} onPress={handleSetDefault} disabled={activeCard.isDefault || loading}>
                   <View style={[styles.actionIconWrap, { backgroundColor: theme.surfaceAlt, opacity: activeCard.isDefault ? 0.4 : 1 }]}>
                     <Ionicons name="star-outline" size={20} color={theme.text} />
                   </View>
                   <Text style={[styles.actionLabel, { color: theme.textMuted }]}>{activeCard.isDefault ? 'Default' : 'Set Default'}</Text>
                 </PressableScale>
 
-                <PressableScale style={styles.actionBtn} onPress={openLimitsModal}>
+                <PressableScale style={styles.actionBtn} onPress={openLimitsModal} disabled={loading}>
                   <View style={[styles.actionIconWrap, { backgroundColor: theme.surfaceAlt }]}>
                     <Ionicons name="options-outline" size={20} color={theme.text} />
                   </View>
@@ -580,6 +585,9 @@ const styles = StyleSheet.create({
   backBtn: { width: 40, height: 40, justifyContent: 'center' },
   title: { fontSize: 22, fontWeight: '800', fontFamily: fonts.extraBold },
   subtitle: { fontSize: 13, fontFamily: fonts.regular, marginTop: 2 },
+
+  securityBanner: { flexDirection: 'row', alignItems: 'center', gap: 9, padding: 12, borderRadius: 12, marginBottom: 16 },
+  securityBannerText: { flex: 1, fontSize: 11, lineHeight: 16, fontWeight: '600' },
 
   creditCard: {
     width: CARD_WIDTH, height: CARD_HEIGHT, borderRadius: 20, padding: 22,
