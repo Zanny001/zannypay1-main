@@ -4,6 +4,6 @@
  */
 export function canRefreshVtpassTransaction(transaction = {}) {
   return Boolean(
-    String(transaction.providerRequestId || transaction.requestId || '').trim(),
+    String(transaction.providerRequestId || '').trim(),
   );
 }
