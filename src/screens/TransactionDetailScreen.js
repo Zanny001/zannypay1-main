@@ -105,7 +105,8 @@ export default function TransactionDetailScreen({ route, navigation }) {
 
   const category = String(displayTxn.category || '').toLowerCase();
   const isExternalBankTransfer = category === 'external_bank_transfer';
-  const isVtpassTransaction = Boolean(displayTxn.providerRequestId || displayTxn.providerServiceId) ||
+  const hasVtpassReference = Boolean(displayTxn.providerRequestId || displayTxn.providerServiceId);
+  const isVtpassTransaction = hasVtpassReference ||
     ['airtime', 'data', 'bill_payment'].includes(category);
   const recipientName = displayTxn.recipientName ||
     (isExternalBankTransfer ? String(displayTxn.title || '').replace(/^Bank transfer to\s*/i, '').trim() : '') ||
@@ -132,7 +133,7 @@ export default function TransactionDetailScreen({ route, navigation }) {
   // provider request ID and never submits a second purchase from this path.
   useEffect(() => {
     let active = true;
-    if (!isVtpassTransaction || normalizedStatus !== 'pending' || !displayTxn.id) {
+    if (!hasVtpassReference || normalizedStatus !== 'pending' || !displayTxn.id) {
       return () => {
         active = false;
       };
@@ -155,7 +156,7 @@ export default function TransactionDetailScreen({ route, navigation }) {
     return () => {
       active = false;
     };
-  }, [displayTxn.id, fetchVtpassBillTransaction, isVtpassTransaction, normalizedStatus]);
+  }, [displayTxn.id, fetchVtpassBillTransaction, hasVtpassReference, normalizedStatus]);
 
   const checkVtpassStatus = async () => {
     setStatusLoading(true);
@@ -468,7 +469,7 @@ export default function TransactionDetailScreen({ route, navigation }) {
           {renderSerratedEdge(true)}
           {renderSerratedEdge(false)}
         </View>
-        {isVtpassTransaction && normalizedStatus === 'pending' && (
+        {isVtpassTransaction && hasVtpassReference && normalizedStatus === 'pending' && (
           <TouchableOpacity style={styles.statusRefreshButton} onPress={checkVtpassStatus} disabled={statusLoading}>
             <Ionicons name="refresh" size={17} color="#35D6F5" />
             <Text style={styles.statusRefreshText}>{statusLoading ? 'Checking provider…' : 'Refresh provider status'}</Text>
