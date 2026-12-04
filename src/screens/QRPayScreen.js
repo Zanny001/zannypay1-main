@@ -14,6 +14,8 @@ import FadeInView from '../components/FadeInView';
 import { haptic } from '../theme/motion';
 import { useTheme } from '../context/ThemeContext';
 
+const BRAND_LOGO = require('../../assets/icon.png');
+
 const isValidZannyPayPayload = (payload) => {
   if (!payload || typeof payload !== 'object' || payload.app !== 'ZannyPay') return false;
   if (typeof payload.account !== 'string' || !/^\d{10,11}$/.test(payload.account)) return false;
@@ -84,7 +86,18 @@ function MyCodeTab({ user, theme }) {
         <Animated.View style={[styles.glow, { backgroundColor: theme.primary, transform: [{ scale: glowScale }], opacity: glowOpacity }]} />
         <View ref={codeCardRef} collapsable={false} style={[styles.codeCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           {accountNumber && /^\d{10,11}$/.test(accountNumber) ? (
-            <QRCode value={qrPayload} size={180} color="#071A2D" backgroundColor="#FFFFFF" />
+            <QRCode
+                value={qrPayload}
+                size={180}
+                color="#071A2D"
+                backgroundColor="#FFFFFF"
+                ecl="H"
+                logo={BRAND_LOGO}
+                logoSize={36}
+                logoBackgroundColor="#FFFFFF"
+                logoMargin={4}
+                logoBorderRadius={6}
+              />
           ) : (
             <View style={styles.qrUnavailable}>
               <Ionicons name="qr-code-outline" size={56} color={theme.textMuted} />
