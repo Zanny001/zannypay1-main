@@ -108,7 +108,7 @@ export default function TransactionDetailScreen({ route, navigation }) {
   const isVtpassTransaction = Boolean(displayTxn.providerRequestId || displayTxn.providerServiceId) ||
     ['airtime', 'data', 'bill_payment'].includes(category);
   const recipientName = displayTxn.recipientName ||
-    (isExternalBankTransfer ? String(displayTxn.title || '').replace(/^Bank transfer to\\s*/i, '').trim() : '') ||
+    (isExternalBankTransfer ? String(displayTxn.title || '').replace(/^Bank transfer to\s*/i, '').trim() : '') ||
     'N/A';
   const recipientBank = isExternalBankTransfer
     ? (displayTxn.recipientBank || displayTxn.bank || null)
