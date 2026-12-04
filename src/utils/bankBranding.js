@@ -53,3 +53,34 @@ export async function resolveNigerianBankLogo(bankName, bankCode) {
     return null;
   }
 }
+
+// Read the bank identity from both normalized API fields and the nested
+// provider metadata shapes used by older transfer records. Never render an
+// arbitrary transaction-supplied URL; URL trust is checked separately.
+const firstText = (...values) => values.find((value) => typeof value === 'string' && value.trim())?.trim() || null;
+
+export function getBankIdentity(transaction = {}) {
+  const metadata = transaction.metadata && typeof transaction.metadata === 'object' ? transaction.metadata : {};
+  const recipient = metadata.recipient && typeof metadata.recipient === 'object' ? metadata.recipient : {};
+  const transfer = metadata.transfer && typeof metadata.transfer === 'object' ? metadata.transfer : {};
+  const bankObject = transaction.bank && typeof transaction.bank === 'object' ? transaction.bank : {};
+  const metadataBank = metadata.bank && typeof metadata.bank === 'object' ? metadata.bank : {};
+
+  return {
+    name: firstText(
+      transaction.recipientBank, transaction.recipientBankName, transaction.bankName,
+      transaction.destinationBank, bankObject.name, metadata.recipientBank,
+      metadata.recipientBankName, metadata.bankName, metadata.destinationBank,
+      recipient.bankName, recipient.bank, transfer.bankName, transfer.bank, metadataBank.name,
+    ),
+    code: firstText(
+      transaction.bankCode, transaction.recipientBankCode, transaction.destinationBankCode,
+      bankObject.code, metadata.bankCode, metadata.recipientBankCode,
+      metadata.destinationBankCode, recipient.bankCode, transfer.bankCode, metadataBank.code,
+    ),
+    logoUrl: firstText(
+      transaction.recipientBankLogo, transaction.bankLogoUrl, transaction.bankLogo,
+      metadata.recipientBankLogo, metadata.bankLogoUrl, metadata.bankLogo,
+    ),
+  };
+}
