@@ -5,6 +5,7 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect } from '@react-navigation/native';
+import * as LocalAuthentication from 'expo-local-authentication';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
@@ -186,6 +187,36 @@ export default function CardScreen({ navigation }) {
       if (index !== activeIndex && index < (cards?.length || 0)) setActiveIndex(index);
     },
   });
+
+  const handleRevealDetails = async () => {
+    if (showDetails) {
+      setShowDetails(false);
+      return;
+    }
+    if (activeCard?.isFrozen || !activeCard) return;
+    if (Platform.OS === 'web') {
+      alert('Reveal unavailable', 'For your security, full card details can only be revealed in the ZannyPay mobile app.');
+      return;
+    }
+    try {
+      const [hasHardware, isEnrolled] = await Promise.all([
+        LocalAuthentication.hasHardwareAsync(),
+        LocalAuthentication.isEnrolledAsync(),
+      ]);
+      if (!hasHardware || !isEnrolled) {
+        alert('Set up device security', 'Enable fingerprint or face authentication on this device before revealing full card details.');
+        return;
+      }
+      const result = await LocalAuthentication.authenticateAsync({
+        promptMessage: 'Authenticate to reveal card details',
+        cancelLabel: 'Cancel',
+        disableDeviceFallback: false,
+      });
+      if (result.success) setShowDetails(true);
+    } catch {
+      alert('Authentication unavailable', 'We could not verify your identity. Your card details remain hidden.');
+    }
+  };
 
   const handleToggleFreeze = async () => {
     if (!activeCard || loading) return;
@@ -395,7 +426,7 @@ export default function CardScreen({ navigation }) {
                   <Text style={[styles.actionLabel, { color: theme.textMuted }]}>{activeCard.isFrozen ? 'Unfreeze' : 'Freeze'}</Text>
                 </PressableScale>
 
-                <PressableScale style={styles.actionBtn} onPress={() => !activeCard.isFrozen && setShowDetails((s) => !s)} disabled={activeCard.isFrozen}>
+                <PressableScale style={styles.actionBtn} onPress={handleRevealDetails} disabled={activeCard.isFrozen || loading}>
                   <View style={[styles.actionIconWrap, { backgroundColor: theme.surfaceAlt, opacity: activeCard.isFrozen ? 0.4 : 1 }]}>
                     <Ionicons name={showDetails ? 'eye-off-outline' : 'eye-outline'} size={20} color={theme.text} />
                   </View>
