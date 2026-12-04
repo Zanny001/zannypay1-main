@@ -826,6 +826,11 @@ export function WalletProvider({ children }) {
         res = await apiGet(`/wallet/bill-transactions/${encodeURIComponent(transactionId)}`);
       } else {
         attempt = vtpassAttemptRef.current || await loadJSON(STORAGE_KEYS.VTPASS_ATTEMPT, null);
+        if (attempt?.userId && attempt.userId !== user?.id) {
+          vtpassAttemptRef.current = null;
+          await saveJSON(STORAGE_KEYS.VTPASS_ATTEMPT, null);
+          return { ok: false, error: 'There is no recoverable pending purchase on this device.' };
+        }
         if (!attempt?.key) {
           return { ok: false, error: 'There is no recoverable pending purchase on this device.' };
         }
@@ -854,7 +859,7 @@ export function WalletProvider({ children }) {
     } catch (err) {
       return { ok: false, error: err.message };
     }
-  }, [syncWallet]);
+  }, [syncWallet, user?.id]);
 
   const payBill = useCallback(async ({ billerName, category, amount, reference, pin, pointsToRedeem }) => {
     try {
