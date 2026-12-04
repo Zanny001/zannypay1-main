@@ -64,24 +64,28 @@ export function getBankIdentity(transaction = {}) {
   const recipient = metadata.recipient && typeof metadata.recipient === 'object' ? metadata.recipient : {};
   const transfer = metadata.transfer && typeof metadata.transfer === 'object' ? metadata.transfer : {};
   const bankObject = transaction.bank && typeof transaction.bank === 'object' ? transaction.bank : {};
+  const recipientBankObject = transaction.recipientBank && typeof transaction.recipientBank === 'object' ? transaction.recipientBank : {};
   const metadataBank = metadata.bank && typeof metadata.bank === 'object' ? metadata.bank : {};
+  const recipientBankMetadata = recipient.bank && typeof recipient.bank === 'object' ? recipient.bank : {};
+  const transferBankMetadata = transfer.bank && typeof transfer.bank === 'object' ? transfer.bank : {};
 
   return {
     name: firstText(
       transaction.recipientBank, transaction.recipientBankName, transaction.bankName,
       transaction.destinationBank, typeof transaction.bank === 'string' ? transaction.bank : null,
-      bankObject.name, metadata.recipientBank,
+      bankObject.name, recipientBankObject.name, metadata.recipientBank,
       metadata.recipientBankName, metadata.bankName, metadata.destinationBank,
-      typeof metadata.bank === 'string' ? metadata.bank : null, recipient.bankName, recipient.bank, transfer.bankName, transfer.bank, metadataBank.name,
+      typeof metadata.bank === 'string' ? metadata.bank : null, recipient.bankName, recipient.bank, recipientBankMetadata.name, transfer.bankName, transfer.bank, transferBankMetadata.name, metadataBank.name,
     ),
     code: firstText(
       transaction.bankCode, transaction.recipientBankCode, transaction.destinationBankCode,
-      bankObject.code, metadata.bankCode, metadata.recipientBankCode,
-      metadata.destinationBankCode, recipient.bankCode, transfer.bankCode, metadataBank.code,
+      bankObject.code, recipientBankObject.code, metadata.bankCode, metadata.recipientBankCode,
+      metadata.destinationBankCode, recipient.bankCode, recipientBankMetadata.code, transfer.bankCode, transferBankMetadata.code, metadataBank.code,
     ),
     logoUrl: firstText(
       transaction.recipientBankLogo, transaction.bankLogoUrl, transaction.bankLogo,
       metadata.recipientBankLogo, metadata.bankLogoUrl, metadata.bankLogo,
+      recipient.bankLogoUrl, recipientBankMetadata.logoUrl, transfer.bankLogoUrl, transferBankMetadata.logoUrl,
     ),
   };
 }
