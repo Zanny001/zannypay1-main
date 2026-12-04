@@ -87,6 +87,15 @@ export default function SavingsScreen({ navigation }) {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
       <View style={styles.header}>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+          onPress={() => navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Main')}
+          style={styles.backButton}
+          hitSlop={10}
+        >
+          <Ionicons name="arrow-back" size={24} color={theme.text} />
+        </TouchableOpacity>
         <Text style={[styles.headerTitle, { color: theme.text }]}>Wealth</Text>
         <TouchableOpacity onPress={() => setCreateVisible(true)}>
           <Ionicons name="add-circle-outline" size={26} color={theme.primary} />
@@ -264,6 +273,7 @@ export default function SavingsScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
+  backButton: { width: 40, height: 40, alignItems: 'flex-start', justifyContent: 'center' },
   header: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 20, paddingBottom: 15, alignItems: 'center' },
   headerTitle: { fontSize: 22, fontWeight: '800' },
   scrollContainer: { paddingHorizontal: 20 },
