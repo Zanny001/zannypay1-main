@@ -69,9 +69,10 @@ export function getBankIdentity(transaction = {}) {
   return {
     name: firstText(
       transaction.recipientBank, transaction.recipientBankName, transaction.bankName,
-      transaction.destinationBank, bankObject.name, metadata.recipientBank,
+      transaction.destinationBank, typeof transaction.bank === 'string' ? transaction.bank : null,
+      bankObject.name, metadata.recipientBank,
       metadata.recipientBankName, metadata.bankName, metadata.destinationBank,
-      recipient.bankName, recipient.bank, transfer.bankName, transfer.bank, metadataBank.name,
+      typeof metadata.bank === 'string' ? metadata.bank : null, recipient.bankName, recipient.bank, transfer.bankName, transfer.bank, metadataBank.name,
     ),
     code: firstText(
       transaction.bankCode, transaction.recipientBankCode, transaction.destinationBankCode,
