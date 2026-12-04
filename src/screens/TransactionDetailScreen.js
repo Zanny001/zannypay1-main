@@ -134,7 +134,7 @@ export default function TransactionDetailScreen({ route, navigation }) {
   const rawBankLogoUri = displayTxn.recipientBankLogo || displayTxn.bankLogoUrl || displayTxn.bankLogo || null;
   const bankCode = String(
     displayTxn.bankCode || displayTxn.recipientBankCode || displayTxn.metadata?.bankCode ||
-    String(displayTxn.subtitle || '').match(/^(\\d{2,8})/)?.[1] || '',
+    String(displayTxn.subtitle || '').match(/^(\d{2,8})/)?.[1] || '',
   ).trim();
   const bankLogoUri = isTrustedBankLogoUrl(rawBankLogoUri) ? rawBankLogoUri : resolvedBankLogoUri;
   const bankMonogram = String(recipientBank || 'Bank').trim().slice(0, 2).toUpperCase();
