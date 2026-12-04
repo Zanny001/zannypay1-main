@@ -142,6 +142,7 @@ export default function TransactionDetailScreen({ route, navigation }) {
   useEffect(() => {
     let active = true;
     setBankLogoFailed(false);
+    setResolvedBankLogoUri(null);
     if (!isExternalBankTransfer || (!recipientBank && !bankCode)) {
       setResolvedBankLogoUri(null);
       return () => { active = false; };
