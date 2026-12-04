@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -126,23 +126,59 @@ export default function TransactionDetailScreen({ route, navigation }) {
   const providerReference = displayTxn.providerTransactionId || displayTxn.providerTransferId || null;
   const totalDebited = Number(displayTxn.totalDebited ?? (amount + fee));
 
+  // Requery pending VTpass transactions when their receipt is opened. This
+  // keeps the receipt/history current without requiring the customer to know
+  // that a provider response was delayed. The backend reuses the original
+  // provider request ID and never submits a second purchase from this path.
+  useEffect(() => {
+    let active = true;
+    if (!isVtpassTransaction || normalizedStatus !== 'pending' || !displayTxn.id) {
+      return () => {
+        active = false;
+      };
+    }
+
+    setStatusLoading(true);
+    fetchVtpassBillTransaction(displayTxn.id)
+      .then((result) => {
+        if (active && result?.ok && result.data) {
+          setDisplayTxn((current) => mergeVtpassReceipt(current, result.data));
+        }
+      })
+      .catch(() => {
+        // Keep the last known pending receipt visible; manual refresh remains available.
+      })
+      .finally(() => {
+        if (active) setStatusLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [displayTxn.id, fetchVtpassBillTransaction, isVtpassTransaction, normalizedStatus]);
+
   const checkVtpassStatus = async () => {
     setStatusLoading(true);
-    const result = await fetchVtpassBillTransaction(displayTxn.id);
-    setStatusLoading(false);
-    if (!result?.ok || !result.data) {
-      alert('Status unavailable', result?.error || 'We could not refresh this provider transaction. Try again shortly.', null, { type: 'error' });
-      return;
+    try {
+      const result = await fetchVtpassBillTransaction(displayTxn.id);
+      if (!result?.ok || !result.data) {
+        alert('Status unavailable', result?.error || 'We could not refresh this provider transaction. Try again shortly.', null, { type: 'error' });
+        return;
+      }
+      setDisplayTxn((current) => mergeVtpassReceipt(current, result.data));
+      alert(
+        result.data.status === 'completed' ? 'Purchase completed'
+          : result.data.status === 'failed' ? 'Purchase failed'
+            : 'Purchase still processing',
+        result.data.message || 'The latest VTpass status has been retrieved.',
+        null,
+        { type: result.data.status === 'completed' ? 'success' : result.data.status === 'failed' ? 'error' : 'info' },
+      );
+    } catch {
+      alert('Status unavailable', 'We could not refresh this provider transaction. Try again shortly.', null, { type: 'error' });
+    } finally {
+      setStatusLoading(false);
     }
-    setDisplayTxn((current) => mergeVtpassReceipt(current, result.data));
-    alert(
-      result.data.status === 'completed' ? 'Purchase completed'
-        : result.data.status === 'failed' ? 'Purchase failed'
-          : 'Purchase still processing',
-      result.data.message || 'The latest VTpass status has been retrieved.',
-      null,
-      { type: result.data.status === 'completed' ? 'success' : result.data.status === 'failed' ? 'error' : 'info' },
-    );
   };
 
   const buildReceiptHtml = () => `
