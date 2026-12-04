@@ -6,22 +6,9 @@ import { useWallet } from '../context/WalletContext';
 import { formatCurrency } from '../utils/format';
 import TransactionRow from '../components/TransactionRow';
 import { summarizeTransactionFlow } from '../utils/transactionStatus';
+import { filterTransactions, groupTransactionsByMonth } from '../utils/transactionHistory';
 
 const CATEGORY_FILTERS = ['All Categories', 'Transfers', 'Bills & Utilities', 'Savings', 'Flexi Credit', 'Funding', 'Invoices'];
-
-function matchesCategory(txn, filterLabel) {
-  if (filterLabel === 'All Categories') return true;
-  const cat = (txn.category || '').toLowerCase();
-  if (filterLabel === 'Transfers') return cat === 'transfer';
-  if (filterLabel === 'Savings') return cat === 'savings';
-  if (filterLabel === 'Flexi Credit') return cat === 'flexi credit';
-  if (filterLabel === 'Invoices') return cat === 'invoices';
-  if (filterLabel === 'Funding') return cat === 'funding' || cat === 'wallet funding';
-  if (filterLabel === 'Bills & Utilities') {
-    return !['transfer', 'savings', 'flexi credit', 'invoices', 'funding', 'wallet funding'].includes(cat);
-  }
-  return true;
-}
 
 export default function HistoryScreen({ navigation }) {
   const { theme } = useTheme();
@@ -33,47 +20,15 @@ export default function HistoryScreen({ navigation }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [dateRange, setDateRange] = useState('all');
 
-  const filtered = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-    const cutoff = dateRange === 'all'
-      ? null
-      : Date.now() - ({ '7d': 7, '30d': 30, '90d': 90 }[dateRange] || 0) * 24 * 60 * 60 * 1000;
+  const filtered = useMemo(() => filterTransactions(transactions, {
+    flowFilter,
+    categoryFilter,
+    searchQuery,
+    dateRange,
+  }), [transactions, flowFilter, categoryFilter, searchQuery, dateRange]);
 
-    return (transactions || []).filter((txn) => {
-      if (flowFilter !== 'all' && txn.type !== flowFilter) return false;
-      if (!matchesCategory(txn, categoryFilter)) return false;
-      if (cutoff !== null) {
-        const timestamp = new Date(txn.createdAt || txn.date || '').getTime();
-        if (!Number.isFinite(timestamp) || timestamp < cutoff) return false;
-      }
-      if (!query) return true;
-      const searchable = [
-        txn.title, txn.subtitle, txn.category, txn.reference, txn.id,
-        txn.recipientName, txn.recipientBank, txn.recipientAccount,
-        txn.providerServiceId, txn.providerRequestId, txn.providerTransactionId,
-      ].filter(Boolean).join(' ').toLowerCase();
-      return searchable.includes(query);
-    });
-  }, [transactions, flowFilter, categoryFilter, searchQuery, dateRange]);
-
-  // Group by "Month Year" for a SectionList, newest month first.
-  const sections = useMemo(() => {
-    const groups = new Map();
-    const sorted = [...filtered].sort((a, b) => {
-      const aTime = new Date(a.createdAt || a.date || 0).getTime();
-      const bTime = new Date(b.createdAt || b.date || 0).getTime();
-      return (Number.isFinite(bTime) ? bTime : 0) - (Number.isFinite(aTime) ? aTime : 0);
-    });
-    sorted.forEach((txn) => {
-      const timestamp = new Date(txn.createdAt || txn.date || '').getTime();
-      const key = Number.isFinite(timestamp) && timestamp > 0
-        ? new Date(timestamp).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
-        : 'Date unavailable';
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key).push(txn);
-    });
-    return Array.from(groups, ([title, data]) => ({ title, data }));
-  }, [filtered]);
+  // Group by month using the same pure, tested ordering used by exports.
+  const sections = useMemo(() => groupTransactionsByMonth(filtered), [filtered]);
 
   const totals = useMemo(() => summarizeTransactionFlow(filtered), [filtered]);
 
