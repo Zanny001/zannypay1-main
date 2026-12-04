@@ -4,6 +4,7 @@ import * as SecureStore from 'expo-secure-store';
 import { saveJSON, loadJSON, removeKey } from '../utils/storage';
 import { apiGet, apiPost, apiPatch, apiDelete, getSavedToken, saveToken, clearToken, generateIdempotencyKey } from '../services/apiClient';
 import { isDefinitiveVtpassRejection } from '../utils/vtpassPurchaseError';
+import { buildVtpassPurchaseFingerprint } from '../utils/vtpassPurchaseFingerprint';
 import { logLoginActivity } from '../utils/loginActivity';
 import { hasPendingWebLogout, markWebLogoutPending, clearWebLogoutPending } from '../utils/webLogoutIntent';
 import { SyncEngine } from '../services/SyncEngine';
@@ -716,15 +717,7 @@ export function WalletProvider({ children }) {
   }, []);
 
   const purchaseVtpassBill = useCallback(async (payload) => {
-    const fingerprint = JSON.stringify({
-      identifier: payload.identifier,
-      serviceID: payload.serviceID,
-      variation_code: payload.variation_code || null,
-      billersCode: String(payload.billersCode || '').trim(),
-      amount: Number(payload.amount),
-      phone: String(payload.phone || '').trim(),
-      customerType: String(payload.customerType || '').trim().toLowerCase() || null,
-    });
+    const fingerprint = buildVtpassPurchaseFingerprint(payload);
     let attempt = vtpassAttemptRef.current || await loadJSON(STORAGE_KEYS.VTPASS_ATTEMPT, null);
     if (attempt?.userId && attempt.userId !== user?.id) attempt = null;
 
