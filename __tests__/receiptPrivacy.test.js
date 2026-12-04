@@ -6,7 +6,7 @@ describe('maskReceiptIdentifier', () => {
   });
 
   it('masks phone numbers and customer identifiers', () => {
-    expect(maskReceiptIdentifier('+2348012345678')).toBe('••••••••5678');
+    expect(maskReceiptIdentifier('+2348012345678')).toBe('•••••••••5678');
     expect(maskReceiptIdentifier('123456789012')).toBe('••••••••9012');
   });
 
