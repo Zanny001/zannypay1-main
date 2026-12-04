@@ -13,6 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import ViewShot from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import * as Print from 'expo-print';
+import { Asset } from 'expo-asset';
 import { colors } from '../theme/colors';
 import { formatCurrency, formatDate } from '../utils/format';
 import { useAlert } from '../context/AlertContext';
@@ -26,7 +27,7 @@ import { useTheme } from '../context/ThemeContext';
 import { getBankIdentity, isTrustedBankLogoUrl, resolveNigerianBankLogo } from '../utils/bankBranding';
 
 const BRAND_LOGO = require('../../assets/icon.png');
-const BRAND_LOGO_PRINT_URI = 'https://raw.githubusercontent.com/Zanny001/zannypay1-main/df9285938c01d930d676e5d72f2ecbbf352fac8f/assets/icon.png';
+const BRAND_LOGO_PRINT_URI = 'https://raw.githubusercontent.com/Zanny001/zannypay1-main/d0db4032715933a9b0d7872ffacd5b127bc36dfb/assets/icon.png';
 
 const { width } = Dimensions.get('window');
 
@@ -302,8 +303,13 @@ export default function TransactionDetailScreen({ route, navigation }) {
     try {
       setSaving(true);
       const pdfBankLogoUri = bankLogoUri || (isExternalBankTransfer ? await resolveNigerianBankLogo(recipientBank, bankCode) : null);
+      // Resolve the bundled brand asset locally before printing. Remote image
+      // loading is unreliable in native print WebViews, so embed both logos as
+      // data URIs in the HTML document whenever available.
+      const brandAsset = Asset.fromModule(BRAND_LOGO);
+      await brandAsset.downloadAsync();
       const [brandLogoDataUri, bankLogoDataUri] = await Promise.all([
-        fetchImageAsDataUri(BRAND_LOGO_PRINT_URI),
+        fetchImageAsDataUri(brandAsset.localUri || brandAsset.uri),
         fetchImageAsDataUri(pdfBankLogoUri),
       ]);
       const { uri } = await Print.printToFileAsync({
