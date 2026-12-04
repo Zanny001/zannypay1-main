@@ -55,6 +55,16 @@ function maskReceiptIdentifier(value) {
   return raw;
 }
 
+function formatProviderName(value) {
+  const normalized = String(value || '').trim().toLowerCase();
+  if (!normalized) return null;
+  if (/^mtn(?:[-_ ].*)?$/.test(normalized)) return 'MTN';
+  if (/^airtel(?:[-_ ].*)?$/.test(normalized)) return 'Airtel';
+  if (/^glo(?:[-_ ].*)?$/.test(normalized)) return 'Glo';
+  if (/^(?:9mobile|etisalat)(?:[-_ ].*)?$/.test(normalized)) return '9mobile';
+  return normalized.replace(/[-_]+/g, ' ').replace(/\\b\\w/g, (letter) => letter.toUpperCase());
+}
+
 function renderSerratedEdge(isTop) {
   const notchCount = Math.floor((width - 40) / 16);
   return (
@@ -110,8 +120,8 @@ export default function TransactionDetailScreen({ route, navigation }) {
   const recipientAccountRaw = displayTxn.recipientAccount || displayTxn.accountNumber ||
     (isExternalBankTransfer ? null : displayTxn.customerIdentifier || displayTxn.customer || displayTxn.subtitle);
   const recipientAccount = maskReceiptIdentifier(recipientAccountRaw);
-  const providerName = displayTxn.serviceProvider || displayTxn.providerServiceId ||
-    (String(displayTxn.title || '').match(/^(MTN|AIRTEL|GLO|9MOBILE)\\b/i)?.[1] || null);
+  const providerName = formatProviderName(displayTxn.serviceProvider || displayTxn.providerServiceId ||
+    (String(displayTxn.title || '').match(/^(MTN|AIRTEL|GLO|9MOBILE)\\b/i)?.[1] || null));
   const providerService = displayTxn.product || displayTxn.title || describeTransactionType(displayTxn);
   const transactionType = describeTransactionType(displayTxn);
   const reference = displayTxn.reference || displayTxn.id;
@@ -339,7 +349,7 @@ export default function TransactionDetailScreen({ route, navigation }) {
                 <>
                   <View style={styles.detailRow}>
                     <Text style={styles.detailLabel}>Service provider</Text>
-                    <Text style={styles.detailValue}>{providerName || 'VTpass'}</Text>
+                    <Text style={styles.detailValue}>{providerName || 'Service provider'}</Text>
                   </View>
                   <View style={styles.detailRow}>
                     <Text style={styles.detailLabel}>Product / service</Text>
