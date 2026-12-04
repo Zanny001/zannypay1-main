@@ -23,12 +23,14 @@ export function findBankLogo(index, bankName, bankCode) {
   const byCode = code ? banks.find((entry) => String(entry.bankCode || '') === code || String(entry.scCode || '') === code) : null;
   const byName = name ? banks.find((entry) => [entry.name, ...(Array.isArray(entry.aliases) ? entry.aliases : [])]
     .some((candidate) => normalizeBankName(candidate) === name)) : null;
-  const match = byCode || byName;
-  const sourceLogo = match?.logos?.png;
   const upstreamPrefix = 'https://cdn.jsdelivr.net/gh/Nigerian-Bank-Logos/ng-bank-logos@main/logos/ngn/png/';
-  if (typeof sourceLogo !== 'string' || !sourceLogo.startsWith(upstreamPrefix)) return null;
-  const pinnedLogo = BANK_LOGO_CDN_PREFIX + sourceLogo.slice(upstreamPrefix.length);
-  return isTrustedBankLogoUrl(pinnedLogo) ? pinnedLogo : null;
+  for (const match of [byCode, byName]) {
+    const sourceLogo = match?.logos?.png;
+    if (typeof sourceLogo !== 'string' || !sourceLogo.startsWith(upstreamPrefix)) continue;
+    const pinnedLogo = BANK_LOGO_CDN_PREFIX + sourceLogo.slice(upstreamPrefix.length);
+    if (isTrustedBankLogoUrl(pinnedLogo)) return pinnedLogo;
+  }
+  return null;
 }
 
 export async function resolveNigerianBankLogo(bankName, bankCode) {
