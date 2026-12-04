@@ -1,0 +1,50 @@
+// Nigerian bank marks are sourced from the MIT-licensed Nigerian Bank Logos
+// catalog. Only its PNG CDN path is accepted; untrusted transaction URLs are
+// never rendered as remote images.
+const BANK_LOGO_CDN_PREFIX = 'https://cdn.jsdelivr.net/gh/Nigerian-Bank-Logos/ng-bank-logos@main/logos/ngn/png/';
+const BANK_INDEX_URL = 'https://cdn.jsdelivr.net/gh/Nigerian-Bank-Logos/ng-bank-logos@main/dist/banks_NGN.json';
+
+let bankIndexPromise = null;
+
+function normalizeBankName(value) {
+  return String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+export function isTrustedBankLogoUrl(value) {
+  return typeof value === 'string'
+    && value.startsWith(BANK_LOGO_CDN_PREFIX)
+    && !/[<>"'\\s]/.test(value);
+}
+
+export function findBankLogo(index, bankName, bankCode) {
+  const banks = Array.isArray(index?.banks) ? index.banks : [];
+  const code = String(bankCode || '').trim();
+  const name = normalizeBankName(bankName);
+  const byCode = code ? banks.find((entry) => String(entry.bankCode || '') === code || String(entry.scCode || '') === code) : null;
+  const byName = name ? banks.find((entry) => [entry.name, ...(Array.isArray(entry.aliases) ? entry.aliases : [])]
+    .some((candidate) => normalizeBankName(candidate) === name)) : null;
+  const match = byCode || byName;
+  const logo = match?.logos?.png;
+  return isTrustedBankLogoUrl(logo) ? logo : null;
+}
+
+export async function resolveNigerianBankLogo(bankName, bankCode) {
+  if (!bankName && !bankCode) return null;
+  if (!bankIndexPromise) {
+    bankIndexPromise = fetch(BANK_INDEX_URL)
+      .then((response) => {
+        if (!response.ok) throw new Error('Bank logo catalog unavailable');
+        return response.json();
+      })
+      .catch((error) => {
+        bankIndexPromise = null;
+        throw error;
+      });
+  }
+  try {
+    const index = await bankIndexPromise;
+    return findBankLogo(index, bankName, bankCode);
+  } catch {
+    return null;
+  }
+}
