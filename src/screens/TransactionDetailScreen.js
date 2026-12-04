@@ -238,7 +238,7 @@ export default function TransactionDetailScreen({ route, navigation }) {
       </head>
       <body>
         <div class="card">
-          <div class="logo-row">${brandLogoUri ? `<img class="brand-logo" src="${escapeHtml(brandLogoUri)}" alt="ZannyPay" />` : ''}<div class="logo-name">ZannyPay</div></div>
+          <div class="logo-row"><img class="brand-logo" src="${BRAND_LOGO_PRINT_URI}" alt="ZannyPay" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex'" /><span class="brand-mark" style="display:none">Z</span><div class="logo-name">ZannyPay</div></div>
           <div class="amount">${formatCurrency(amount)}</div>
           <div class="status">${escapeHtml(statusLabel)} Transaction</div>
           <div class="date">${escapeHtml(formatDate(transactionTimestamp))}</div>
@@ -283,6 +283,7 @@ export default function TransactionDetailScreen({ route, navigation }) {
   const handleSaveDocument = async () => {
     try {
       setSaving(true);
+      await Promise.all([BRAND_LOGO_PRINT_URI, bankLogoUri].filter(Boolean).map((uri) => Image.prefetch(uri).catch(() => false)));
       const { uri } = await Print.printToFileAsync({ html: buildReceiptHtml(), base64: false });
       const isAvailable = await Sharing.isAvailableAsync();
       if (isAvailable) {
