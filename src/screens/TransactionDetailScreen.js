@@ -153,11 +153,11 @@ export default function TransactionDetailScreen({ route, navigation }) {
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <style>
           body { font-family: -apple-system, Helvetica, Arial, sans-serif; background: #F4F8FC; padding: 0; margin: 0; }
-          .card { max-width: 480px; margin: 30px auto; background: #061426; border-radius: 20px; padding: 32px; color: #F4F9FF; }
+          .card { max-width: 480px; margin: 30px auto; background: #06194A; border-radius: 20px; padding: 32px; color: #F4F9FF; }
           .logo-row { display: flex; align-items: center; margin-bottom: 24px; }
-          .logo-circle { width: 30px; height: 30px; border-radius: 15px; background: #1688D6; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; margin-right: 10px; }
+          .logo-circle { width: 30px; height: 30px; border-radius: 15px; background: #22B8E6; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; margin-right: 10px; }
           .logo-name { font-size: 16px; font-weight: 700; }
-          .amount { text-align: center; font-size: 34px; font-weight: 800; color: #35D6F5; margin-bottom: 6px; }
+          .amount { text-align: center; font-size: 34px; font-weight: 800; color: #22B8E6; margin-bottom: 6px; }
           .status { text-align: center; color: #D5EAF8; font-size: 14px; margin-bottom: 4px; }
           .date { text-align: center; color: #9AAEC4; font-size: 12px; margin-bottom: 20px; }
           .dashed { border-top: 1px dashed #28516F; margin: 20px 0; }
@@ -176,7 +176,7 @@ export default function TransactionDetailScreen({ route, navigation }) {
           <div class="dashed"></div>
           <div class="row"><span class="label">Transaction Type</span><span class="value">${escapeHtml(transactionType)}</span></div>
           ${isExternalBankTransfer ? `<div class="row"><span class="label">Beneficiary</span><span class="value">${escapeHtml(recipientName)}</span></div><div class="row"><span class="label">Bank</span><span class="value">${escapeHtml(recipientBank || 'Bank transfer')}</span></div>${recipientAccount ? `<div class="row"><span class="label">Account number</span><span class="value">${escapeHtml(recipientAccount)}</span></div>` : ''}` : ''}
-          ${isVtpassTransaction ? `<div class="row"><span class="label">Service provider</span><span class="value">${escapeHtml(providerName || 'VTpass')}</span></div><div class="row"><span class="label">Product / service</span><span class="value">${escapeHtml(providerService)}</span></div>${recipientAccount ? `<div class="row"><span class="label">Customer / recipient</span><span class="value">${escapeHtml(recipientAccount)}</span></div>` : ''}` : ''}
+          ${isVtpassTransaction ? `<div class="row"><span class="label">Service provider</span><span class="value">${escapeHtml(providerName || 'Service provider')}</span></div><div class="row"><span class="label">Product / service</span><span class="value">${escapeHtml(providerService)}</span></div>${recipientAccount ? `<div class="row"><span class="label">Customer / recipient</span><span class="value">${escapeHtml(recipientAccount)}</span></div>` : ''}` : ''}
           <div class="row"><span class="label">Reference</span><span class="value">${escapeHtml(reference)}</span></div>
           ${providerReference ? `<div class="row"><span class="label">Provider reference</span><span class="value">${escapeHtml(providerReference)}</span></div>` : ''}
           ${isExternalBankTransfer ? `<div class="row"><span class="label">Total debited</span><span class="value">${escapeHtml(formatCurrency(totalDebited))}</span></div>` : ''}
