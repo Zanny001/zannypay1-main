@@ -143,7 +143,7 @@ export default function TransactionDetailScreen({ route, navigation }) {
     let active = true;
     setBankLogoFailed(false);
     setResolvedBankLogoUri(null);
-    if (!isExternalBankTransfer || (!recipientBank && !bankCode)) {
+    if (!isExternalBankTransfer || isTrustedBankLogoUrl(rawBankLogoUri) || (!recipientBank && !bankCode)) {
       setResolvedBankLogoUri(null);
       return () => { active = false; };
     }
@@ -151,7 +151,7 @@ export default function TransactionDetailScreen({ route, navigation }) {
       if (active) setResolvedBankLogoUri(logoUri);
     });
     return () => { active = false; };
-  }, [isExternalBankTransfer, recipientBank, bankCode]);
+  }, [isExternalBankTransfer, recipientBank, bankCode, rawBankLogoUri]);
 
   // Requery pending VTpass transactions when their receipt is opened. This
   // keeps the receipt/history current without requiring the customer to know
