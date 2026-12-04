@@ -214,10 +214,11 @@ export default function TransactionDetailScreen({ route, navigation }) {
       <head>
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <style>
-          * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-          @page { margin: 12mm; }
-          body { font-family: -apple-system, Helvetica, Arial, sans-serif; background: ${receiptPalette.page}; padding: 0; margin: 0; color: ${receiptPalette.text}; }
-          .card { max-width: 480px; margin: 30px auto; background: ${receiptPalette.card}; border: 1px solid ${receiptPalette.border}; border-radius: 20px; padding: 32px; color: ${receiptPalette.text}; }
+          * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; color-adjust: exact !important; box-sizing: border-box; }
+          html, body { min-height: 100%; background-color: ${receiptPalette.page} !important; }
+          @page { margin: 10mm; size: auto; }
+          body { font-family: -apple-system, Helvetica, Arial, sans-serif; background: ${receiptPalette.page} !important; padding: 0; margin: 0; color: ${receiptPalette.text}; }
+          .card { width: 100%; max-width: 480px; margin: 0 auto; background: ${receiptPalette.card} !important; border: 1px solid ${receiptPalette.border}; border-radius: 20px; padding: 32px; color: ${receiptPalette.text}; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; break-inside: avoid; }
           .logo-row { display: flex; align-items: center; margin-bottom: 24px; }
           .brand-logo { width: 38px; height: 38px; object-fit: contain; border-radius: 9px; margin-right: 10px; }
           .logo-name { font-size: 16px; font-weight: 800; color: ${receiptPalette.text}; }
@@ -231,6 +232,7 @@ export default function TransactionDetailScreen({ route, navigation }) {
           .bank-identity { display:flex; align-items:center; justify-content:flex-end; gap:8px; color:${receiptPalette.text}; font-weight:600; text-align:right; }
           .bank-logo { width:26px; height:26px; object-fit:contain; border-radius:7px; background:#fff; padding:2px; }
           .bank-mark { width:26px; height:26px; border-radius:7px; display:inline-flex; align-items:center; justify-content:center; background:${receiptPalette.soft}; color:${receiptPalette.accent}; font-size:10px; font-weight:800; }
+          .brand-mark { width:38px; height:38px; border-radius:10px; display:inline-flex; align-items:center; justify-content:center; background:#06194A; color:#22B8E6; font-size:20px; font-weight:900; margin-right:10px; }
           .footer-text { text-align: center; color: ${receiptPalette.muted}; font-size: 11px; margin-top: 24px; }
         </style>
       </head>
