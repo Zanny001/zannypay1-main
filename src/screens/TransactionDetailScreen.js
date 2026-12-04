@@ -49,7 +49,7 @@ function describeTransactionType(txn) {
 function maskReceiptIdentifier(value) {
   const raw = String(value || '').trim();
   if (!raw) return null;
-  const digits = raw.replace(/\\D/g, '');
+  const digits = raw.replace(/\D/g, '');
   if (digits.length >= 7) return `${'•'.repeat(Math.max(4, digits.length - 4))}${digits.slice(-4)}`;
   if (raw.length > 4) return `${'•'.repeat(Math.max(4, raw.length - 4))}${raw.slice(-4)}`;
   return raw;
@@ -62,7 +62,7 @@ function formatProviderName(value) {
   if (/^airtel(?:[-_ ].*)?$/.test(normalized)) return 'Airtel';
   if (/^glo(?:[-_ ].*)?$/.test(normalized)) return 'Glo';
   if (/^(?:9mobile|etisalat)(?:[-_ ].*)?$/.test(normalized)) return '9mobile';
-  return normalized.replace(/[-_]+/g, ' ').replace(/\\b\\w/g, (letter) => letter.toUpperCase());
+  return normalized.replace(/[-_]+/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
 function renderSerratedEdge(isTop) {
@@ -112,7 +112,7 @@ export default function TransactionDetailScreen({ route, navigation }) {
   const isVtpassTransaction = Boolean(displayTxn.providerRequestId || displayTxn.providerServiceId) ||
     ['airtime', 'data', 'bill_payment'].includes(category);
   const recipientName = displayTxn.recipientName ||
-    (isExternalBankTransfer ? String(displayTxn.title || '').replace(/^Bank transfer to\\s*/i, '') : '') ||
+    (isExternalBankTransfer ? String(displayTxn.title || '').replace(/^Bank transfer to\s*/i, '') : '') ||
     displayTxn.subtitle || 'N/A';
   const recipientBank = isExternalBankTransfer
     ? (displayTxn.recipientBank || displayTxn.bank || null)
@@ -121,7 +121,7 @@ export default function TransactionDetailScreen({ route, navigation }) {
     (isExternalBankTransfer ? null : displayTxn.customerIdentifier || displayTxn.customer || displayTxn.subtitle);
   const recipientAccount = maskReceiptIdentifier(recipientAccountRaw);
   const providerName = formatProviderName(displayTxn.serviceProvider || displayTxn.providerServiceId ||
-    (String(displayTxn.title || '').match(/^(MTN|AIRTEL|GLO|9MOBILE)\\b/i)?.[1] || null));
+    (String(displayTxn.title || '').match(/^(MTN|AIRTEL|GLO|9MOBILE)\b/i)?.[1] || null));
   const providerService = displayTxn.product || displayTxn.title || describeTransactionType(displayTxn);
   const transactionType = describeTransactionType(displayTxn);
   const reference = displayTxn.reference || displayTxn.id;
