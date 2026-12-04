@@ -75,7 +75,6 @@ export default function TransactionDetailScreen({ route, navigation }) {
   const { alert } = useAlert();
   const { theme, scheme } = useTheme();
   const { user, createDispute, fetchVtpassBillTransaction } = useWallet();
-  const brandLogoUri = Image.resolveAssetSource(BRAND_LOGO)?.uri || null;
   const { txn } = route.params;
   const [displayTxn, setDisplayTxn] = useState(txn);
   const receiptRef = useRef(null);
@@ -271,6 +270,7 @@ export default function TransactionDetailScreen({ route, navigation }) {
         alert('Sharing Unavailable', 'Sharing is not available on this device.', null, { type: 'error' });
         return;
       }
+      if (bankLogoUri) await Image.prefetch(bankLogoUri).catch(() => false);
       const uri = await receiptRef.current.capture();
       await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: 'Share Receipt' });
     } catch (error) {
