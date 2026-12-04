@@ -7,6 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { useWallet } from '../context/WalletContext';
 import { useAlert } from '../context/AlertContext';
+import { buildVtpassTransactionSnapshot } from '../utils/vtpassTransactionSnapshot';
 
 const PROVIDERS = [
   { label: 'MTN', airtime: 'mtn', data: 'mtn-data' },
