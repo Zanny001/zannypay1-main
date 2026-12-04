@@ -1,9 +1,10 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
   View, Text, StyleSheet, SafeAreaView, ScrollView, TouchableOpacity,
-  ActivityIndicator, Dimensions, Animated, Modal, TextInput, KeyboardAvoidingView, Platform,
+  ActivityIndicator, Dimensions, Animated, Modal, TextInput, KeyboardAvoidingView, Platform, AppState,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
@@ -137,6 +138,25 @@ export default function CardScreen({ navigation }) {
     setShowDetails(false);
   }, [activeIndex]);
 
+  // Exposed card details are temporary: hide automatically after 20 seconds,
+  // and immediately whenever the app is backgrounded or this screen blurs.
+  useEffect(() => {
+    if (!showDetails) return undefined;
+    const timeout = setTimeout(() => setShowDetails(false), 20000);
+    return () => clearTimeout(timeout);
+  }, [showDetails, activeIndex]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') setShowDetails(false);
+    });
+    return () => subscription.remove();
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => () => setShowDetails(false), []),
+  );
+
   useEffect(() => {
     if (!activeCard) {
       setActivity([]);
@@ -144,10 +164,16 @@ export default function CardScreen({ navigation }) {
     }
     let cancelled = false;
     setActivityLoading(true);
-    fetchCardActivity(activeCard.id).then((res) => {
-      if (!cancelled) setActivity(res.ok ? res.data : []);
-      if (!cancelled) setActivityLoading(false);
-    });
+    fetchCardActivity(activeCard.id)
+      .then((res) => {
+        if (!cancelled) setActivity(res.ok ? res.data : []);
+      })
+      .catch(() => {
+        if (!cancelled) setActivity([]);
+      })
+      .finally(() => {
+        if (!cancelled) setActivityLoading(false);
+      });
     return () => {
       cancelled = true;
     };
@@ -162,25 +188,32 @@ export default function CardScreen({ navigation }) {
   });
 
   const handleToggleFreeze = async () => {
-    if (!activeCard) return;
+    if (!activeCard || loading) return;
     haptic.medium();
     setLoading(true);
-    const res = await toggleCardFreeze(activeCard.id, !activeCard.isFrozen);
-    setLoading(false);
-    if (res.ok) {
-      haptic.success();
-    } else {
-      alert('Error', res.error || 'Could not update card status.');
+    try {
+      const res = await toggleCardFreeze(activeCard.id, !activeCard.isFrozen);
+      if (res.ok) haptic.success();
+      else alert('Error', res.error || 'Could not update card status.');
+    } catch {
+      alert('Error', 'We could not update this card right now. Please try again.');
+    } finally {
+      setLoading(false);
     }
   };
 
   const handleSetDefault = async () => {
-    if (!activeCard || activeCard.isDefault) return;
+    if (!activeCard || activeCard.isDefault || loading) return;
     setLoading(true);
-    const res = await setDefaultCard(activeCard.id);
-    setLoading(false);
-    if (res.ok) haptic.success();
-    else alert('Error', res.error || 'Could not set this as your default card.');
+    try {
+      const res = await setDefaultCard(activeCard.id);
+      if (res.ok) haptic.success();
+      else alert('Error', res.error || 'Could not set this as your default card.');
+    } catch {
+      alert('Error', 'We could not update your default card. Please try again.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleRemoveCard = () => {
@@ -195,10 +228,15 @@ export default function CardScreen({ navigation }) {
           style: 'destructive',
           onPress: async () => {
             setLoading(true);
-            const res = await removeCard(activeCard.id);
-            setLoading(false);
-            if (!res.ok) alert('Error', res.error || 'Could not remove this card.');
-            else setActiveIndex(0);
+            try {
+              const res = await removeCard(activeCard.id);
+              if (!res.ok) alert('Error', res.error || 'Could not remove this card.');
+              else setActiveIndex(0);
+            } catch {
+              alert('Error', 'We could not remove this card. Please try again.');
+            } finally {
+              setLoading(false);
+            }
           },
         },
       ]
@@ -225,33 +263,43 @@ export default function CardScreen({ navigation }) {
 
   const doRequestCard = async (network) => {
     setLoading(true);
-    const res = await requestVirtualCard(network);
-    setLoading(false);
-    if (res.ok) {
-      haptic.success();
-      alert('Card Created', 'Your new card is ready to use.', undefined, { type: 'success' });
-    } else {
-      alert('Error', res.error || 'Could not generate a new card.');
+    try {
+      const res = await requestVirtualCard(network);
+      if (res.ok) {
+        haptic.success();
+        alert('Card Created', 'Your new card is ready to use.', undefined, { type: 'success' });
+      } else {
+        alert('Error', res.error || 'Could not generate a new card.');
+      }
+    } catch {
+      alert('Error', 'We could not request a card right now. Please try again.');
+    } finally {
+      setLoading(false);
     }
   };
 
   const handleLinkCard = async () => {
-    if (!authCode.trim()) return;
+    if (!authCode.trim() || linking) return;
     setLinking(true);
-    const res = await linkExternalCard(authCode.trim());
-    setLinking(false);
-    if (res.ok) {
-      setLinkModalVisible(false);
-      setAuthCode('');
-      haptic.success();
-      alert('Card Linked', 'Your card has been linked successfully.', undefined, { type: 'success' });
-    } else {
+    try {
+      const res = await linkExternalCard(authCode.trim());
+      if (res.ok) {
+        setLinkModalVisible(false);
+        setAuthCode('');
+        haptic.success();
+        alert('Card Linked', 'Your card has been linked successfully.', undefined, { type: 'success' });
+      } else {
       // Honest by design: with no real card-tokenization processor
       // configured on this backend deployment, this surfaces the
       // backend's own clear "not available" message rather than the UI
       // pretending the link worked. See cards/providers/card-linking.
       // provider.ts on the backend for the real integration shape.
-      alert('Could Not Link Card', res.error || 'Please try again.');
+        alert('Could Not Link Card', res.error || 'Please try again.');
+      }
+    } catch {
+      alert('Could Not Link Card', 'We could not link this card right now. Please try again.');
+    } finally {
+      setLinking(false);
     }
   };
 
@@ -263,15 +311,20 @@ export default function CardScreen({ navigation }) {
   };
 
   const handleSaveLimits = async () => {
-    if (!activeCard) return;
+    if (!activeCard || savingLimits) return;
     setSavingLimits(true);
-    const res = await updateCardLimits(activeCard.id, dailyLimitInput, monthlyLimitInput);
-    setSavingLimits(false);
-    if (res.ok) {
-      setLimitsModalVisible(false);
-      haptic.success();
-    } else {
-      alert('Error', res.error || 'Could not update limits.');
+    try {
+      const res = await updateCardLimits(activeCard.id, dailyLimitInput, monthlyLimitInput);
+      if (res.ok) {
+        setLimitsModalVisible(false);
+        haptic.success();
+      } else {
+        alert('Error', res.error || 'Could not update limits.');
+      }
+    } catch {
+      alert('Error', 'We could not save your card limits. Please try again.');
+    } finally {
+      setSavingLimits(false);
     }
   };
 
@@ -346,7 +399,7 @@ export default function CardScreen({ navigation }) {
                   <View style={[styles.actionIconWrap, { backgroundColor: theme.surfaceAlt, opacity: activeCard.isFrozen ? 0.4 : 1 }]}>
                     <Ionicons name={showDetails ? 'eye-off-outline' : 'eye-outline'} size={20} color={theme.text} />
                   </View>
-                  <Text style={[styles.actionLabel, { color: theme.textMuted }]}>Reveal</Text>
+                  <Text style={[styles.actionLabel, { color: theme.textMuted }]}>{showDetails ? 'Hide' : 'Reveal'}</Text>
                 </PressableScale>
 
                 <PressableScale style={styles.actionBtn} onPress={handleSetDefault} disabled={activeCard.isDefault}>
