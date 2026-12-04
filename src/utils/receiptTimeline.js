@@ -39,10 +39,12 @@ export function buildReceiptTimeline(transaction = {}, status = 'pending', fallb
   ) {
     events.push({
       key: 'status-updated',
-      label: 'Transaction status updated',
+      label: 'Transaction record updated',
       timestamp: updatedAt,
     });
   }
 
-  return events;
+  return events.sort(
+    (left, right) => new Date(left.timestamp).getTime() - new Date(right.timestamp).getTime(),
+  );
 }
