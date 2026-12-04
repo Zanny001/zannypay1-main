@@ -1,4 +1,5 @@
 import {
+  getBankIdentity,
   findBankLogo,
   isTrustedBankLogoUrl,
 } from '../src/utils/bankBranding';
@@ -43,6 +44,21 @@ describe('Nigerian bank logo resolution', () => {
       ],
     };
     expect(findBankLogo(fallbackIndex, 'Access Bank', '000014')).toBe(accessLogo);
+  });
+
+
+  it('reads bank name, code and logo from supported transaction metadata shapes', () => {
+    expect(getBankIdentity({
+      bank: { name: 'Access Bank', code: '044' },
+      metadata: { recipient: { bankCode: '000014' }, bankLogoUrl: 'https://untrusted.example/logo.png' },
+    })).toEqual({
+      name: 'Access Bank',
+      code: '044',
+      logoUrl: 'https://untrusted.example/logo.png',
+    });
+    expect(getBankIdentity({
+      metadata: { transfer: { bankName: 'GTBank', bankCode: '058' } },
+    })).toEqual({ name: 'GTBank', code: '058', logoUrl: null });
   });
 
   it('rejects arbitrary remote URLs and non-CDN paths', () => {
