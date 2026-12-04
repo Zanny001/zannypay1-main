@@ -28,6 +28,7 @@ describe('Nigerian bank logo resolution', () => {
   it('resolves bank marks by provider bank code or exact alias', () => {
     expect(findBankLogo(index, 'Other label', '000014')).toBe(accessLogo);
     expect(findBankLogo(index, 'Access Bank')).toBe(accessLogo);
+    expect(findBankLogo(index, '', '044')).toBe(accessLogo);
   });
 
   it('does not return the shared placeholder for institutions without a real logo', () => {
