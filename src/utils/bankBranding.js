@@ -24,8 +24,11 @@ export function findBankLogo(index, bankName, bankCode) {
   const byName = name ? banks.find((entry) => [entry.name, ...(Array.isArray(entry.aliases) ? entry.aliases : [])]
     .some((candidate) => normalizeBankName(candidate) === name)) : null;
   const match = byCode || byName;
-  const logo = match?.logos?.png;
-  return isTrustedBankLogoUrl(logo) ? logo : null;
+  const sourceLogo = match?.logos?.png;
+  const upstreamPrefix = 'https://cdn.jsdelivr.net/gh/Nigerian-Bank-Logos/ng-bank-logos@main/logos/ngn/png/';
+  if (typeof sourceLogo !== 'string' || !sourceLogo.startsWith(upstreamPrefix)) return null;
+  const pinnedLogo = BANK_LOGO_CDN_PREFIX + sourceLogo.slice(upstreamPrefix.length);
+  return isTrustedBankLogoUrl(pinnedLogo) ? pinnedLogo : null;
 }
 
 export async function resolveNigerianBankLogo(bankName, bankCode) {
