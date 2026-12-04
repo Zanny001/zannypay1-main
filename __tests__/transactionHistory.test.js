@@ -6,7 +6,7 @@ import {
 
 describe('transaction history filtering', () => {
   const transactions = [
-    { id: '1', type: 'debit', category: 'external_bank_transfer', title: 'Bank transfer to Ada', recipientBank: 'Access Bank', reference: 'TRF-001', status: 'completed', createdAt: '2026-12-03T10:00:00.000Z' },
+    { id: '1', type: 'debit', category: 'external_bank_transfer', title: 'Bank transfer to Ada', recipientBank: 'Access Bank', reference: 'TRF-001', status: 'success', createdAt: '2026-12-03T10:00:00.000Z' },
     { id: '2', type: 'debit', category: 'airtime', title: 'MTN Airtime', providerRequestId: 'VTP-002', status: 'pending', createdAt: '2026-11-20T10:00:00.000Z' },
     { id: '3', type: 'credit', category: 'funding', title: 'Wallet funding', status: 'completed', createdAt: '2026-10-01T10:00:00.000Z' },
   ];
@@ -15,6 +15,7 @@ describe('transaction history filtering', () => {
     expect(filterTransactions(transactions, { searchQuery: 'access bank' }).map((txn) => txn.id)).toEqual(['1']);
     expect(filterTransactions(transactions, { searchQuery: 'vtp-002' }).map((txn) => txn.id)).toEqual(['2']);
     expect(filterTransactions(transactions, { searchQuery: 'pending' }).map((txn) => txn.id)).toEqual(['2']);
+    expect(filterTransactions(transactions, { searchQuery: 'completed' }).map((txn) => txn.id)).toEqual(['1']);
   });
 
   it('filters by flow and separates external bank transfers from bills', () => {
