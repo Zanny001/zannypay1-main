@@ -46,6 +46,25 @@ function describeTransactionType(txn) {
   return txn.category || 'Bill Payment';
 }
 
+function maskReceiptIdentifier(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return null;
+  const digits = raw.replace(/\D/g, '');
+  if (digits.length >= 7) return `${'•'.repeat(Math.max(4, digits.length - 4))}${digits.slice(-4)}`;
+  if (raw.length > 4) return `${'•'.repeat(Math.max(4, raw.length - 4))}${raw.slice(-4)}`;
+  return raw;
+}
+
+function formatProviderName(value) {
+  const normalized = String(value || '').trim().toLowerCase();
+  if (!normalized) return null;
+  if (/^mtn(?:[-_ ].*)?$/.test(normalized)) return 'MTN';
+  if (/^airtel(?:[-_ ].*)?$/.test(normalized)) return 'Airtel';
+  if (/^glo(?:[-_ ].*)?$/.test(normalized)) return 'Glo';
+  if (/^(?:9mobile|etisalat)(?:[-_ ].*)?$/.test(normalized)) return '9mobile';
+  return normalized.replace(/[-_]+/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
 function renderSerratedEdge(isTop) {
   const notchCount = Math.floor((width - 40) / 16);
   return (
@@ -88,13 +107,26 @@ export default function TransactionDetailScreen({ route, navigation }) {
   const statusDotColor = statusColor;
   const steps = STATUS_STEPS[normalizedStatus];
 
-  const recipientName = displayTxn.recipientName || displayTxn.subtitle || 'N/A';
-  const recipientBank = displayTxn.recipientBank || displayTxn.bank || null;
-  const recipientAccount = displayTxn.recipientAccount || displayTxn.accountNumber || null;
+  const category = String(displayTxn.category || '').toLowerCase();
+  const isExternalBankTransfer = category === 'external_bank_transfer';
+  const isVtpassTransaction = Boolean(displayTxn.providerRequestId || displayTxn.providerServiceId) ||
+    ['airtime', 'data', 'bill_payment'].includes(category);
+  const recipientName = displayTxn.recipientName ||
+    (isExternalBankTransfer ? String(displayTxn.title || '').replace(/^Bank transfer to\s*/i, '') : '') ||
+    displayTxn.subtitle || 'N/A';
+  const recipientBank = isExternalBankTransfer
+    ? (displayTxn.recipientBank || displayTxn.bank || null)
+    : null;
+  const recipientAccountRaw = displayTxn.recipientAccount || displayTxn.accountNumber ||
+    (isExternalBankTransfer ? null : displayTxn.customerIdentifier || displayTxn.customer || displayTxn.subtitle);
+  const recipientAccount = maskReceiptIdentifier(recipientAccountRaw);
+  const providerName = formatProviderName(displayTxn.serviceProvider || displayTxn.providerServiceId ||
+    (String(displayTxn.title || '').match(/^(MTN|AIRTEL|GLO|9MOBILE)\b/i)?.[1] || null));
+  const providerService = displayTxn.product || displayTxn.title || describeTransactionType(displayTxn);
   const transactionType = describeTransactionType(displayTxn);
   const reference = displayTxn.reference || displayTxn.id;
-  const isVtpassTransaction = Boolean(displayTxn.providerRequestId) ||
-    ['airtime', 'data', 'bill_payment'].includes(String(displayTxn.category || '').toLowerCase());
+  const providerReference = displayTxn.providerTransactionId || displayTxn.providerTransferId || null;
+  const totalDebited = Number(displayTxn.totalDebited ?? (amount + fee));
 
   const checkVtpassStatus = async () => {
     setStatusLoading(true);
@@ -121,11 +153,11 @@ export default function TransactionDetailScreen({ route, navigation }) {
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <style>
           body { font-family: -apple-system, Helvetica, Arial, sans-serif; background: #F4F8FC; padding: 0; margin: 0; }
-          .card { max-width: 480px; margin: 30px auto; background: #061426; border-radius: 20px; padding: 32px; color: #F4F9FF; }
+          .card { max-width: 480px; margin: 30px auto; background: #06194A; border-radius: 20px; padding: 32px; color: #F4F9FF; }
           .logo-row { display: flex; align-items: center; margin-bottom: 24px; }
-          .logo-circle { width: 30px; height: 30px; border-radius: 15px; background: #1688D6; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; margin-right: 10px; }
+          .logo-circle { width: 30px; height: 30px; border-radius: 15px; background: #22B8E6; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; margin-right: 10px; }
           .logo-name { font-size: 16px; font-weight: 700; }
-          .amount { text-align: center; font-size: 34px; font-weight: 800; color: #35D6F5; margin-bottom: 6px; }
+          .amount { text-align: center; font-size: 34px; font-weight: 800; color: #22B8E6; margin-bottom: 6px; }
           .status { text-align: center; color: #D5EAF8; font-size: 14px; margin-bottom: 4px; }
           .date { text-align: center; color: #9AAEC4; font-size: 12px; margin-bottom: 20px; }
           .dashed { border-top: 1px dashed #28516F; margin: 20px 0; }
@@ -143,9 +175,11 @@ export default function TransactionDetailScreen({ route, navigation }) {
           <div class="date">${escapeHtml(formatDate(transactionTimestamp))}</div>
           <div class="dashed"></div>
           <div class="row"><span class="label">Transaction Type</span><span class="value">${escapeHtml(transactionType)}</span></div>
-          ${!isInvoice ? `<div class="row"><span class="label">Recipient</span><span class="value">${escapeHtml(recipientName)}${recipientBank ? ` (${escapeHtml(recipientBank)})` : ''}</span></div>${recipientAccount ? `<div class="row"><span class="label">Account</span><span class="value">${escapeHtml(recipientAccount)}</span></div>` : ''}` : ''}
+          ${isExternalBankTransfer ? `<div class="row"><span class="label">Beneficiary</span><span class="value">${escapeHtml(recipientName)}</span></div><div class="row"><span class="label">Bank</span><span class="value">${escapeHtml(recipientBank || 'Bank transfer')}</span></div>${recipientAccount ? `<div class="row"><span class="label">Account number</span><span class="value">${escapeHtml(recipientAccount)}</span></div>` : ''}` : ''}
+          ${isVtpassTransaction ? `<div class="row"><span class="label">Service provider</span><span class="value">${escapeHtml(providerName || 'Service provider')}</span></div><div class="row"><span class="label">Product / service</span><span class="value">${escapeHtml(providerService)}</span></div>${recipientAccount ? `<div class="row"><span class="label">Customer / recipient</span><span class="value">${escapeHtml(recipientAccount)}</span></div>` : ''}` : ''}
           <div class="row"><span class="label">Reference</span><span class="value">${escapeHtml(reference)}</span></div>
-          ${displayTxn.providerTransactionId ? `<div class="row"><span class="label">Provider reference</span><span class="value">${escapeHtml(displayTxn.providerTransactionId)}</span></div>` : ''}
+          ${providerReference ? `<div class="row"><span class="label">Provider reference</span><span class="value">${escapeHtml(providerReference)}</span></div>` : ''}
+          ${isExternalBankTransfer ? `<div class="row"><span class="label">Total debited</span><span class="value">${escapeHtml(formatCurrency(totalDebited))}</span></div>` : ''}
           ${displayTxn.purchasedCode ? `<div class="row"><span class="label">Purchased code</span><span class="value">${escapeHtml(displayTxn.purchasedCode)}</span></div>` : ''}
           <div class="row"><span class="label">Fee</span><span class="value">${escapeHtml(formatCurrency(fee))}</span></div>
           <div class="row"><span class="label">Payer</span><span class="value">${escapeHtml(user?.name || '')} · ${escapeHtml(user?.accountNumber || '')}</span></div>
@@ -293,18 +327,41 @@ export default function TransactionDetailScreen({ route, navigation }) {
                 <Text style={styles.detailValue}>{transactionType}</Text>
               </View>
 
-              {!isInvoice && (
-                <View style={styles.detailRow}>
-                  <Text style={styles.detailLabel}>Recipient</Text>
-                  <View style={{ alignItems: 'flex-end' }}>
-                    <Text style={styles.detailValue}>{recipientName}</Text>
-                    {(recipientBank || recipientAccount) && (
-                      <Text style={styles.subDetail}>
-                        {[recipientBank, recipientAccount].filter(Boolean).join(' | ')}
-                      </Text>
-                    )}
+              {isExternalBankTransfer && (
+                <>
+                  <View style={styles.detailRow}>
+                    <Text style={styles.detailLabel}>Beneficiary</Text>
+                    <Text selectable style={styles.detailValue}>{recipientName}</Text>
                   </View>
-                </View>
+                  <View style={styles.detailRow}>
+                    <Text style={styles.detailLabel}>Destination bank</Text>
+                    <Text style={styles.detailValue}>{recipientBank || 'Bank transfer'}</Text>
+                  </View>
+                  {!!recipientAccount && (
+                    <View style={styles.detailRow}>
+                      <Text style={styles.detailLabel}>Account number</Text>
+                      <Text selectable style={styles.detailValue}>{recipientAccount}</Text>
+                    </View>
+                  )}
+                </>
+              )}
+              {isVtpassTransaction && (
+                <>
+                  <View style={styles.detailRow}>
+                    <Text style={styles.detailLabel}>Service provider</Text>
+                    <Text style={styles.detailValue}>{providerName || 'Service provider'}</Text>
+                  </View>
+                  <View style={styles.detailRow}>
+                    <Text style={styles.detailLabel}>Product / service</Text>
+                    <Text style={styles.detailValue}>{providerService}</Text>
+                  </View>
+                  {!!recipientAccount && (
+                    <View style={styles.detailRow}>
+                      <Text style={styles.detailLabel}>Recipient / account</Text>
+                      <Text selectable style={styles.detailValue}>{recipientAccount}</Text>
+                    </View>
+                  )}
+                </>
               )}
 
               <View style={styles.detailRow}>
@@ -332,10 +389,22 @@ export default function TransactionDetailScreen({ route, navigation }) {
                   <Text style={styles.detailValue}>{displayTxn.providerStatus}</Text>
                 </View>
               )}
-              {!!displayTxn.providerTransactionId && (
+              {!!providerReference && (
                 <View style={styles.detailRow}>
                   <Text style={styles.detailLabel}>Provider Reference</Text>
-                  <Text selectable style={styles.detailValue}>{displayTxn.providerTransactionId}</Text>
+                  <Text selectable style={styles.detailValue}>{providerReference}</Text>
+                </View>
+              )}
+              {!!displayTxn.providerRequestId && (
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>Provider Request ID</Text>
+                  <Text selectable style={styles.detailValue}>{displayTxn.providerRequestId}</Text>
+                </View>
+              )}
+              {isExternalBankTransfer && (
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>Total debited</Text>
+                  <Text style={styles.detailValue}>{formatCurrency(totalDebited)}</Text>
                 </View>
               )}
               {!!displayTxn.purchasedCode && (
@@ -345,9 +414,15 @@ export default function TransactionDetailScreen({ route, navigation }) {
                 </View>
               )}
               <View style={styles.detailRow}>
-                <Text style={styles.detailLabel}>Completion Time</Text>
+                <Text style={styles.detailLabel}>Transaction time</Text>
                 <Text style={styles.detailValue}>{formatDate(transactionTimestamp)}</Text>
               </View>
+              {!!displayTxn.providerLastCheckedAt && (
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>Last provider check</Text>
+                  <Text style={styles.detailValue}>{formatDate(displayTxn.providerLastCheckedAt)}</Text>
+                </View>
+              )}
             </View>
 
             <Text style={styles.receiptFooterText}>Enjoy seamless, secure transfers with ZannyPay.</Text>
@@ -385,28 +460,28 @@ export default function TransactionDetailScreen({ route, navigation }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#061426' },
+  container: { flex: 1, backgroundColor: '#06194A' },
   header: { flexDirection: 'row', justifyContent: 'space-between', padding: 20, alignItems: 'center' },
   headerTitle: { color: '#fff', fontSize: 18, fontWeight: '600' },
   scrollContent: { padding: 20 },
 
   receiptWrapper: { position: 'relative' },
-  receiptCard: { backgroundColor: '#0B1D33', borderRadius: 12, paddingHorizontal: 20, paddingVertical: 28 },
+  receiptCard: { backgroundColor: '#071B43', borderRadius: 22, paddingHorizontal: 22, paddingVertical: 30, borderWidth: 1, borderColor: '#173B70' },
   serratedContainer: { flexDirection: 'row', position: 'absolute', left: 0, right: 0, justifyContent: 'space-around', overflow: 'hidden' },
   serratedTop: { top: -6 },
   serratedBottom: { bottom: -6 },
-  serratedNotch: { width: 12, height: 12, borderRadius: 6, backgroundColor: '#0D0D0D' },
+  serratedNotch: { width: 12, height: 12, borderRadius: 6, backgroundColor: '#06194A' },
 
   logoRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 24 },
-  logoCircle: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#1688D6', justifyContent: 'center', alignItems: 'center', marginRight: 10 },
+  logoCircle: { width: 32, height: 32, borderRadius: 16, backgroundColor: '#22B8E6', justifyContent: 'center', alignItems: 'center', marginRight: 10 },
   logoText: { color: '#fff', fontWeight: 'bold', fontSize: 15 },
   logoName: { color: '#fff', fontSize: 16, fontWeight: '700' },
 
   cardHeader: { alignItems: 'center', marginBottom: 26 },
-  amount: { color: '#35D6F5', fontSize: 32, fontWeight: 'bold', marginBottom: 12 },
+  amount: { color: '#22B8E6', fontSize: 34, fontWeight: '800', marginBottom: 12, letterSpacing: -0.7 },
   statusBadge: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, marginBottom: 8 },
   statusText: { marginLeft: 6, fontSize: 12, fontWeight: 'bold' },
-  dateText: { color: '#666', fontSize: 12 },
+  dateText: { color: '#A9C1E3', fontSize: 12, marginTop: 4 },
 
   timeline: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 26, paddingHorizontal: 10 },
   timelineStep: { alignItems: 'center', width: 80 },
@@ -422,13 +497,13 @@ const styles = StyleSheet.create({
   detailValue: { flex: 1.15, color: '#F4F9FF', fontSize: 12, fontWeight: '700', textAlign: 'right', flexWrap: 'wrap' },
   detailLabel: { flex: 0.85, color: '#9AAEC4', fontSize: 12 },
   detailValue: { flex: 1.15, color: '#F4F9FF', fontSize: 12, fontWeight: '700', textAlign: 'right', flexWrap: 'wrap' },
-  subDetail: { color: '#666', fontSize: 11, marginTop: 4 },
+  subDetail: { color: '#A9C1E3', fontSize: 11, marginTop: 4 },
 
-  receiptFooterText: { color: '#555', fontSize: 11, textAlign: 'center', marginTop: 24 },
+  receiptFooterText: { color: '#A9C1E3', fontSize: 11, textAlign: 'center', marginTop: 24 },
 
   statusRefreshButton: { minHeight: 46, marginTop: 20, borderWidth: 1, borderColor: '#28516F', borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   statusRefreshText: { color: '#35D6F5', fontSize: 13, fontWeight: '700' },
-  footer: { flexDirection: 'row', padding: 16, borderTopWidth: 1, borderTopColor: '#1B3B57', backgroundColor: '#0D0D0D' },
+  footer: { flexDirection: 'row', padding: 16, borderTopWidth: 1, borderTopColor: '#173B70', backgroundColor: '#06194A' },
   footerBtn: { flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', paddingVertical: 15 },
   footerBtnText: { color: '#35D6F5', fontSize: 13, fontWeight: 'bold', marginLeft: 6 },
 });
