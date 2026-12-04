@@ -10,6 +10,11 @@ describe('maskReceiptIdentifier', () => {
     expect(maskReceiptIdentifier('123456789012')).toBe('••••••••9012');
   });
 
+
+  it('does not double-mask identifiers already masked by the API', () => {
+    expect(maskReceiptIdentifier('••••••6789')).toBe('••••••6789');
+  });
+
   it('returns null for empty values and preserves short non-sensitive labels', () => {
     expect(maskReceiptIdentifier(null)).toBeNull();
     expect(maskReceiptIdentifier('')).toBeNull();
