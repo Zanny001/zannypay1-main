@@ -190,12 +190,8 @@ export default function AirtimeScreen({ navigation, route }) {
   };
 
   const checkPurchaseStatus = async () => {
-    if (!purchaseResult?.transactionId) {
-      alert('Status unavailable', 'Open the transaction from your transaction history to check its latest status.', null, { type: 'info' });
-      return;
-    }
     setStatusLoading(true);
-    const result = await fetchVtpassBillTransaction(purchaseResult.transactionId);
+    const result = await fetchVtpassBillTransaction(purchaseResult?.transactionId || null);
     setStatusLoading(false);
     if (!result?.ok) {
       alert('Unable to check status', result?.error || 'Please try again shortly.', null, { type: 'error' });
@@ -452,7 +448,7 @@ export default function AirtimeScreen({ navigation, route }) {
                 {purchaseResult.status === 'completed' || purchaseResult.status === 'failed' ? 'Share receipt' : 'Share transaction details'}
               </Text>
             </TouchableOpacity>
-            {purchaseResult.status === 'pending' && !!purchaseResult.transactionId && (
+            {purchaseResult.status === 'pending' && (
               <TouchableOpacity onPress={checkPurchaseStatus} disabled={statusLoading} style={[styles.statusButton, { borderColor: theme.primary }]}>
                 {statusLoading ? <ActivityIndicator color={theme.primary} /> : <Ionicons name="refresh" size={16} color={theme.primary} />}
                 <Text style={[styles.statusButtonText, { color: theme.primary }]}>Check transaction status</Text>
