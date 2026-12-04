@@ -134,8 +134,10 @@ export default function CardScreen({ navigation }) {
 
   const activeCard = cards?.[activeIndex] || null;
   const activeCardIdRef = useRef(activeCard?.id);
+  const activeCardFrozenRef = useRef(activeCard?.isFrozen);
   const isFocusedRef = useRef(isFocused);
   activeCardIdRef.current = activeCard?.id;
+  activeCardFrozenRef.current = activeCard?.isFrozen;
   isFocusedRef.current = isFocused;
 
   // Reveal state resets the moment the selected card changes — a user
@@ -221,7 +223,7 @@ export default function CardScreen({ navigation }) {
         cancelLabel: 'Cancel',
         disableDeviceFallback: false,
       });
-      if (result.success && isFocusedRef.current && AppState.currentState === 'active' && activeCardIdRef.current === requestedCardId) {
+      if (result.success && isFocusedRef.current && AppState.currentState === 'active' && activeCardIdRef.current === requestedCardId && !activeCardFrozenRef.current) {
         setShowDetails(true);
       } else if (!result.success && !['user_cancel', 'system_cancel'].includes(result.error)) {
         alert('Authentication failed', 'Your card details remain hidden. Please authenticate and try again.');
