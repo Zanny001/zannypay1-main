@@ -4,7 +4,7 @@ import {
   ActivityIndicator, Dimensions, Animated, Modal, TextInput, KeyboardAvoidingView, Platform, AppState,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../theme/colors';
@@ -109,6 +109,7 @@ function AddCardTile({ onPress, theme }) {
 export default function CardScreen({ navigation }) {
   const { theme } = useTheme();
   const { alert } = useAlert();
+  const isFocused = useIsFocused();
   const {
     user, cards, toggleCardFreeze, requestVirtualCard, linkExternalCard,
     setDefaultCard, updateCardLimits, removeCard, fetchCardActivity,
@@ -116,6 +117,7 @@ export default function CardScreen({ navigation }) {
 
   const [activeIndex, setActiveIndex] = useState(0);
   const [showDetails, setShowDetails] = useState(false);
+  const [authenticating, setAuthenticating] = useState(false);
   const [loading, setLoading] = useState(false);
   const [linkModalVisible, setLinkModalVisible] = useState(false);
   const [authCode, setAuthCode] = useState('');
@@ -131,6 +133,10 @@ export default function CardScreen({ navigation }) {
   const scrollRef = useRef(null);
 
   const activeCard = cards?.[activeIndex] || null;
+  const activeCardIdRef = useRef(activeCard?.id);
+  const isFocusedRef = useRef(isFocused);
+  activeCardIdRef.current = activeCard?.id;
+  isFocusedRef.current = isFocused;
 
   // Reveal state resets the moment the selected card changes — a user
   // scrolling from a revealed card to another one should never see the
@@ -193,11 +199,14 @@ export default function CardScreen({ navigation }) {
       setShowDetails(false);
       return;
     }
-    if (activeCard?.isFrozen || !activeCard) return;
+    if (authenticating || activeCard?.isFrozen || !activeCard || !isFocused) return;
     if (Platform.OS === 'web') {
       alert('Reveal unavailable', 'For your security, full card details can only be revealed in the ZannyPay mobile app.');
       return;
     }
+
+    const requestedCardId = activeCard.id;
+    setAuthenticating(true);
     try {
       const [hasHardware, isEnrolled] = await Promise.all([
         LocalAuthentication.hasHardwareAsync(),
@@ -212,9 +221,15 @@ export default function CardScreen({ navigation }) {
         cancelLabel: 'Cancel',
         disableDeviceFallback: false,
       });
-      if (result.success) setShowDetails(true);
+      if (result.success && isFocusedRef.current && AppState.currentState === 'active' && activeCardIdRef.current === requestedCardId) {
+        setShowDetails(true);
+      } else if (!result.success && !['user_cancel', 'system_cancel'].includes(result.error)) {
+        alert('Authentication failed', 'Your card details remain hidden. Please authenticate and try again.');
+      }
     } catch {
       alert('Authentication unavailable', 'We could not verify your identity. Your card details remain hidden.');
+    } finally {
+      setAuthenticating(false);
     }
   };
 
@@ -431,11 +446,11 @@ export default function CardScreen({ navigation }) {
                   <Text style={[styles.actionLabel, { color: theme.textMuted }]}>{activeCard.isFrozen ? 'Unfreeze' : 'Freeze'}</Text>
                 </PressableScale>
 
-                <PressableScale style={styles.actionBtn} onPress={handleRevealDetails} disabled={activeCard.isFrozen || loading}>
+                <PressableScale style={styles.actionBtn} onPress={handleRevealDetails} disabled={activeCard.isFrozen || loading || authenticating}>
                   <View style={[styles.actionIconWrap, { backgroundColor: theme.surfaceAlt, opacity: activeCard.isFrozen ? 0.4 : 1 }]}>
-                    <Ionicons name={showDetails ? 'eye-off-outline' : 'eye-outline'} size={20} color={theme.text} />
+                    {authenticating ? <ActivityIndicator size="small" color={theme.primary} /> : <Ionicons name={showDetails ? 'eye-off-outline' : 'eye-outline'} size={20} color={theme.text} />}
                   </View>
-                  <Text style={[styles.actionLabel, { color: theme.textMuted }]}>{showDetails ? 'Hide' : 'Reveal'}</Text>
+                  <Text style={[styles.actionLabel, { color: theme.textMuted }]}>{authenticating ? 'Verifying…' : showDetails ? 'Hide' : 'Reveal'}</Text>
                 </PressableScale>
 
                 <PressableScale style={styles.actionBtn} onPress={handleSetDefault} disabled={activeCard.isDefault || loading}>
