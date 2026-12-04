@@ -227,9 +227,8 @@ export default function BillsScreen({ navigation, route }) {
   };
 
   const checkStatus = async () => {
-    if (!purchaseResult?.transactionId) return;
     setStatusLoading(true);
-    const result = await fetchVtpassBillTransaction(purchaseResult.transactionId);
+    const result = await fetchVtpassBillTransaction(purchaseResult?.transactionId || null);
     setStatusLoading(false);
     if (!result?.ok) {
       alert('Status unavailable', result?.error || 'Try again shortly.', null, { type: 'error' });
@@ -431,7 +430,7 @@ export default function BillsScreen({ navigation, route }) {
                 {!!purchaseResult.providerTransactionId && <Text selectable style={[styles.bodyText, { color: theme.textMuted, marginTop: 5 }]}>Provider ID: {purchaseResult.providerTransactionId}</Text>}
                 {!!purchaseResult.purchasedCode && <Text selectable style={[styles.tokenText, { color: theme.text }]}>{purchaseResult.purchasedCode}</Text>}
                 <TouchableOpacity onPress={shareReceipt} style={[styles.secondaryButton, { borderColor: theme.primary }]}><Ionicons name="share-outline" size={16} color={theme.primary} /><Text style={[styles.secondaryButtonText, { color: theme.primary }]}>Share receipt</Text></TouchableOpacity>
-                {purchaseResult.status === 'pending' && purchaseResult.transactionId && <TouchableOpacity onPress={checkStatus} disabled={statusLoading} style={[styles.secondaryButton, { borderColor: theme.border }]}>{statusLoading ? <ActivityIndicator color={theme.primary} /> : <Ionicons name="refresh" size={16} color={theme.primary} />}<Text style={[styles.secondaryButtonText, { color: theme.primary }]}>Check status</Text></TouchableOpacity>}
+                {purchaseResult.status === 'pending' && <TouchableOpacity onPress={checkStatus} disabled={statusLoading} style={[styles.secondaryButton, { borderColor: theme.border }]}>{statusLoading ? <ActivityIndicator color={theme.primary} /> : <Ionicons name="refresh" size={16} color={theme.primary} />}<Text style={[styles.secondaryButtonText, { color: theme.primary }]}>Check status</Text></TouchableOpacity>}
               </View>
             )}
 
