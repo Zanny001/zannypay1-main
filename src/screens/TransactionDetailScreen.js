@@ -371,21 +371,21 @@ export default function TransactionDetailScreen({ route, navigation }) {
               </View>
             )}
 
-            <View style={styles.dashedLine} />
+            <View style={[styles.dashedLine, { borderColor: theme.border }]} />
 
             <View style={styles.detailsList}>
-              <View style={styles.detailRow}>
-                <Text style={styles.detailLabel}>Transaction Type</Text>
-                <Text style={styles.detailValue}>{transactionType}</Text>
+              <View style={[styles.detailRow, { borderBottomColor: theme.border }]}>
+                <Text style={[styles.detailLabel, { color: theme.textMuted }]}>Transaction Type</Text>
+                <Text style={[styles.detailValue, { color: theme.text }]}>{transactionType}</Text>
               </View>
 
               {isExternalBankTransfer && (
                 <>
-                  <View style={styles.detailRow}>
-                    <Text style={styles.detailLabel}>Beneficiary</Text>
-                    <Text selectable style={styles.detailValue}>{recipientName}</Text>
+                  <View style={[styles.detailRow, { borderBottomColor: theme.border }]}>
+                    <Text style={[styles.detailLabel, { color: theme.textMuted }]}>Beneficiary</Text>
+                    <Text selectable style={[styles.detailValue, { color: theme.text }]}>{recipientName}</Text>
                   </View>
-                  <View style={styles.detailRow}>
+                  <View style={[styles.detailRow, { borderBottomColor: theme.border }]}>
                     <Text style={[styles.detailLabel, { color: theme.textMuted }]}>Destination bank</Text>
                     <View style={styles.bankIdentity}>
                       {bankLogoUri ? (
@@ -399,89 +399,89 @@ export default function TransactionDetailScreen({ route, navigation }) {
                     </View>
                   </View>
                   {!!recipientAccount && (
-                    <View style={styles.detailRow}>
-                      <Text style={styles.detailLabel}>Account number</Text>
-                      <Text selectable style={styles.detailValue}>{recipientAccount}</Text>
+                    <View style={[styles.detailRow, { borderBottomColor: theme.border }]}>
+                      <Text style={[styles.detailLabel, { color: theme.textMuted }]}>Account number</Text>
+                      <Text selectable style={[styles.detailValue, { color: theme.text }]}>{recipientAccount}</Text>
                     </View>
                   )}
                 </>
               )}
               {isVtpassTransaction && (
                 <>
-                  <View style={styles.detailRow}>
-                    <Text style={styles.detailLabel}>Service provider</Text>
-                    <Text style={styles.detailValue}>{providerName || 'Service provider'}</Text>
+                  <View style={[styles.detailRow, { borderBottomColor: theme.border }]}>
+                    <Text style={[styles.detailLabel, { color: theme.textMuted }]}>Service provider</Text>
+                    <Text style={[styles.detailValue, { color: theme.text }]}>{providerName || 'Service provider'}</Text>
                   </View>
-                  <View style={styles.detailRow}>
-                    <Text style={styles.detailLabel}>Product / service</Text>
-                    <Text style={styles.detailValue}>{providerService}</Text>
+                  <View style={[styles.detailRow, { borderBottomColor: theme.border }]}>
+                    <Text style={[styles.detailLabel, { color: theme.textMuted }]}>Product / service</Text>
+                    <Text style={[styles.detailValue, { color: theme.text }]}>{providerService}</Text>
                   </View>
                   {!!recipientAccount && (
-                    <View style={styles.detailRow}>
-                      <Text style={styles.detailLabel}>Recipient / account</Text>
-                      <Text selectable style={styles.detailValue}>{recipientAccount}</Text>
+                    <View style={[styles.detailRow, { borderBottomColor: theme.border }]}>
+                      <Text style={[styles.detailLabel, { color: theme.textMuted }]}>Recipient / account</Text>
+                      <Text selectable style={[styles.detailValue, { color: theme.text }]}>{recipientAccount}</Text>
                     </View>
                   )}
                 </>
               )}
 
-              <View style={styles.detailRow}>
-                <Text style={styles.detailLabel}>Payer</Text>
+              <View style={[styles.detailRow, { borderBottomColor: theme.border }]}>
+                <Text style={[styles.detailLabel, { color: theme.textMuted }]}>Payer</Text>
                 <View style={{ alignItems: 'flex-end' }}>
-                  <Text style={styles.detailValue}>{user?.name}</Text>
-                  {!!payerAccount && <Text style={styles.subDetail}>ZannyPay | {payerAccount}</Text>}
+                  <Text style={[styles.detailValue, { color: theme.text }]}>{user?.name}</Text>
+                  {!!payerAccount && <Text style={[styles.subDetail, { color: theme.textMuted }]}>ZannyPay | {payerAccount}</Text>}
                 </View>
               </View>
 
               {hasCustomerFee && (
-                <View style={styles.detailRow}>
-                  <Text style={styles.detailLabel}>Service fee</Text>
-                  <Text style={styles.detailValue}>{formatCurrency(fee)}</Text>
+                <View style={[styles.detailRow, { borderBottomColor: theme.border }]}>
+                  <Text style={[styles.detailLabel, { color: theme.textMuted }]}>Service fee</Text>
+                  <Text style={[styles.detailValue, { color: theme.text }]}>{formatCurrency(fee)}</Text>
                 </View>
               )}
 
-              <View style={styles.detailRow}>
-                <Text style={styles.detailLabel}>Reference ID</Text>
+              <View style={[styles.detailRow, { borderBottomColor: theme.border }]}>
+                <Text style={[styles.detailLabel, { color: theme.textMuted }]}>Reference ID</Text>
                 <Text style={[styles.detailValue, { fontSize: 11 }]}>{reference}</Text>
               </View>
               {!!displayTxn.providerStatus && (
-                <View style={styles.detailRow}>
-                  <Text style={styles.detailLabel}>Provider Status</Text>
-                  <Text style={styles.detailValue}>{displayTxn.providerStatus}</Text>
+                <View style={[styles.detailRow, { borderBottomColor: theme.border }]}>
+                  <Text style={[styles.detailLabel, { color: theme.textMuted }]}>Provider Status</Text>
+                  <Text style={[styles.detailValue, { color: theme.text }]}>{displayTxn.providerStatus}</Text>
                 </View>
               )}
               {!!providerReference && (
-                <View style={styles.detailRow}>
-                  <Text style={styles.detailLabel}>Provider Reference</Text>
-                  <Text selectable style={styles.detailValue}>{providerReference}</Text>
+                <View style={[styles.detailRow, { borderBottomColor: theme.border }]}>
+                  <Text style={[styles.detailLabel, { color: theme.textMuted }]}>Provider Reference</Text>
+                  <Text selectable style={[styles.detailValue, { color: theme.text }]}>{providerReference}</Text>
                 </View>
               )}
               {!!displayTxn.providerRequestId && (
-                <View style={styles.detailRow}>
-                  <Text style={styles.detailLabel}>Provider Request ID</Text>
-                  <Text selectable style={styles.detailValue}>{displayTxn.providerRequestId}</Text>
+                <View style={[styles.detailRow, { borderBottomColor: theme.border }]}>
+                  <Text style={[styles.detailLabel, { color: theme.textMuted }]}>Provider Request ID</Text>
+                  <Text selectable style={[styles.detailValue, { color: theme.text }]}>{displayTxn.providerRequestId}</Text>
                 </View>
               )}
               {isDebit && (
-                <View style={styles.detailRow}>
-                  <Text style={styles.detailLabel}>Total debited</Text>
-                  <Text style={styles.detailValue}>{formatCurrency(totalDebited)}</Text>
+                <View style={[styles.detailRow, { borderBottomColor: theme.border }]}>
+                  <Text style={[styles.detailLabel, { color: theme.textMuted }]}>Total debited</Text>
+                  <Text style={[styles.detailValue, { color: theme.text }]}>{formatCurrency(totalDebited)}</Text>
                 </View>
               )}
               {!!displayTxn.purchasedCode && (
-                <View style={styles.detailRow}>
-                  <Text style={styles.detailLabel}>Purchased Code</Text>
-                  <Text selectable style={styles.detailValue}>{displayTxn.purchasedCode}</Text>
+                <View style={[styles.detailRow, { borderBottomColor: theme.border }]}>
+                  <Text style={[styles.detailLabel, { color: theme.textMuted }]}>Purchased Code</Text>
+                  <Text selectable style={[styles.detailValue, { color: theme.text }]}>{displayTxn.purchasedCode}</Text>
                 </View>
               )}
-              <View style={styles.detailRow}>
-                <Text style={styles.detailLabel}>Transaction time</Text>
-                <Text style={styles.detailValue}>{formatDate(transactionTimestamp)}</Text>
+              <View style={[styles.detailRow, { borderBottomColor: theme.border }]}>
+                <Text style={[styles.detailLabel, { color: theme.textMuted }]}>Transaction time</Text>
+                <Text style={[styles.detailValue, { color: theme.text }]}>{formatDate(transactionTimestamp)}</Text>
               </View>
               {!!displayTxn.providerLastCheckedAt && (
-                <View style={styles.detailRow}>
-                  <Text style={styles.detailLabel}>Last provider check</Text>
-                  <Text style={styles.detailValue}>{formatDate(displayTxn.providerLastCheckedAt)}</Text>
+                <View style={[styles.detailRow, { borderBottomColor: theme.border }]}>
+                  <Text style={[styles.detailLabel, { color: theme.textMuted }]}>Last provider check</Text>
+                  <Text style={[styles.detailValue, { color: theme.text }]}>{formatDate(displayTxn.providerLastCheckedAt)}</Text>
                 </View>
               )}
             </View>
@@ -495,24 +495,24 @@ export default function TransactionDetailScreen({ route, navigation }) {
         {isVtpassTransaction && canRefreshProviderStatus && normalizedStatus === 'pending' && (
           <TouchableOpacity style={[styles.statusRefreshButton, { borderColor: theme.border }]} onPress={checkVtpassStatus} disabled={statusLoading}>
             <Ionicons name="refresh" size={17} color="#35D6F5" />
-            <Text style={styles.statusRefreshText}>{statusLoading ? 'Checking provider…' : 'Refresh provider status'}</Text>
+            <Text style={[styles.statusRefreshText, { color: theme.primary }]}>{statusLoading ? 'Checking provider…' : 'Refresh provider status'}</Text>
           </TouchableOpacity>
         )}
       </ScrollView>
 
       <View style={[styles.footer, { backgroundColor: theme.surface, borderTopColor: theme.border }]}>
         <TouchableOpacity style={styles.footerBtn} onPress={handleShareImage} disabled={sharing}>
-          <Ionicons name="share-social-outline" size={20} color={colors.primary} />
-          <Text style={styles.footerBtnText}>{sharing ? 'Preparing…' : 'Share as Image'}</Text>
+          <Ionicons name="share-social-outline" size={20} color={theme.primary} />
+          <Text style={[styles.footerBtnText, { color: theme.primary }]} >{sharing ? 'Preparing…' : 'Share as Image'}</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.footerBtn} onPress={handleSaveDocument} disabled={saving}>
-          <Ionicons name="download-outline" size={20} color={colors.primary} />
-          <Text style={styles.footerBtnText}>{saving ? 'Generating…' : 'Save as PDF'}</Text>
+          <Ionicons name="download-outline" size={20} color={theme.primary} />
+          <Text style={[styles.footerBtnText, { color: theme.primary }]} >{saving ? 'Generating…' : 'Save as PDF'}</Text>
         </TouchableOpacity>
         {!isInvoice && (
           <TouchableOpacity style={styles.footerBtn} onPress={handleDispute}>
-            <Ionicons name="alert-circle-outline" size={20} color={colors.primary} />
-            <Text style={styles.footerBtnText}>Dispute</Text>
+            <Ionicons name="alert-circle-outline" size={20} color={theme.primary} />
+            <Text style={[styles.footerBtnText, { color: theme.primary }]} >Dispute</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -558,8 +558,6 @@ const styles = StyleSheet.create({
 
   detailsList: {},
   detailRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 14, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#1B3B57' },
-  detailLabel: { flex: 0.85, color: '#9AAEC4', fontSize: 12 },
-  detailValue: { flex: 1.15, color: '#F4F9FF', fontSize: 12, fontWeight: '700', textAlign: 'right', flexWrap: 'wrap' },
   detailLabel: { flex: 0.85, color: '#9AAEC4', fontSize: 12 },
   detailValue: { flex: 1.15, color: '#F4F9FF', fontSize: 12, fontWeight: '700', textAlign: 'right', flexWrap: 'wrap' },
   subDetail: { color: '#A9C1E3', fontSize: 11, marginTop: 4 },
