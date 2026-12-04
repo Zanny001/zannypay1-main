@@ -723,6 +723,7 @@ export function WalletProvider({ children }) {
       billersCode: String(payload.billersCode || '').trim(),
       amount: Number(payload.amount),
       phone: String(payload.phone || '').trim(),
+      customerType: String(payload.customerType || '').trim().toLowerCase() || null,
     });
     let attempt = vtpassAttemptRef.current || await loadJSON(STORAGE_KEYS.VTPASS_ATTEMPT, null);
     if (attempt?.userId && attempt.userId !== user?.id) attempt = null;
