@@ -65,8 +65,8 @@ export function filterTransactions(transactions, options = {}) {
       txn?.totalDebited,
       txn?.status,
       txn?.providerStatus,
-      normalizeTransactionStatus(txn?.status),
-      normalizeTransactionStatus(txn?.providerStatus),
+      txn?.status ? normalizeTransactionStatus(txn.status) : '',
+      txn?.providerStatus ? normalizeTransactionStatus(txn.providerStatus) : '',
       txn?.createdAt,
     ].filter(Boolean).join(' ').toLowerCase();
     return searchable.includes(query);
