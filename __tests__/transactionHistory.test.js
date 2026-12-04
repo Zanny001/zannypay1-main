@@ -14,6 +14,7 @@ describe('transaction history filtering', () => {
   it('searches beneficiary, bank and provider references without changing records', () => {
     expect(filterTransactions(transactions, { searchQuery: 'access bank' }).map((txn) => txn.id)).toEqual(['1']);
     expect(filterTransactions(transactions, { searchQuery: 'vtp-002' }).map((txn) => txn.id)).toEqual(['2']);
+    expect(filterTransactions(transactions, { searchQuery: 'pending' }).map((txn) => txn.id)).toEqual(['2']);
   });
 
   it('filters by flow and separates external bank transfers from bills', () => {
