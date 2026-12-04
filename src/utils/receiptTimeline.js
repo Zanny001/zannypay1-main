@@ -10,7 +10,8 @@ function validTimestamp(value) {
  */
 export function buildReceiptTimeline(transaction = {}, status = 'pending', fallbackCreatedAt = null) {
   const events = [];
-  const createdAt = validTimestamp(transaction.createdAt || fallbackCreatedAt);
+  const createdAt =
+    validTimestamp(transaction.createdAt) || validTimestamp(fallbackCreatedAt);
   const providerCheckedAt = validTimestamp(transaction.providerLastCheckedAt);
   const updatedAt = validTimestamp(transaction.updatedAt);
 
