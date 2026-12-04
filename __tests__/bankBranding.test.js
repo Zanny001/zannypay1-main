@@ -35,6 +35,16 @@ describe('Nigerian bank logo resolution', () => {
     expect(findBankLogo(index, 'Unknown MFB', '090000')).toBeNull();
   });
 
+  it('falls back to a real bank-name match when the code match has only a placeholder', () => {
+    const fallbackIndex = {
+      banks: [
+        { name: 'Access Bank Legacy', bankCode: '000014', logos: { png: 'https://cdn.jsdelivr.net/gh/Nigerian-Bank-Logos/ng-bank-logos@main/logos/_default.png' } },
+        { name: 'Access Bank Nigeria', aliases: ['Access Bank'], bankCode: '000015', logos: { png: sourceAccessLogo } },
+      ],
+    };
+    expect(findBankLogo(fallbackIndex, 'Access Bank', '000014')).toBe(accessLogo);
+  });
+
   it('rejects arbitrary remote URLs and non-CDN paths', () => {
     expect(isTrustedBankLogoUrl(accessLogo)).toBe(true);
     expect(isTrustedBankLogoUrl('https://evil.example/logo.png')).toBe(false);
