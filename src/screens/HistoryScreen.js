@@ -100,6 +100,7 @@ export default function HistoryScreen({ navigation }) {
           </TouchableOpacity>
         )}
       </View>
+      <View style={styles.filtersPanel}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rangeContainer}>
         {[['all', 'All time'], ['7d', '7 days'], ['30d', '30 days'], ['90d', '90 days']].map(([value, label]) => (
           <TouchableOpacity
@@ -113,7 +114,7 @@ export default function HistoryScreen({ navigation }) {
           </TouchableOpacity>
         ))}
       </ScrollView>
-      <View style={styles.filterContainer}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterContainer}>
         {['all', 'credit', 'debit'].map((f) => (
           <TouchableOpacity
             key={f}
@@ -213,12 +214,13 @@ const styles = StyleSheet.create({
   summaryValue: { fontSize: 13, fontWeight: '800', letterSpacing: -0.2 },
   searchContainer: { minHeight: 48, marginHorizontal: 20, marginBottom: 12, paddingHorizontal: 14, borderWidth: 1, borderRadius: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
   searchInput: { flex: 1, minWidth: 0, fontSize: 13, paddingVertical: 10 },
-  rangeContainer: { paddingHorizontal: 20, paddingBottom: 14, gap: 8 },
+  filtersPanel: { paddingBottom: 2 },
+  rangeContainer: { paddingHorizontal: 20, paddingBottom: 10, gap: 8, alignItems: 'center' },
   rangePill: { borderWidth: 1, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8 },
   rangeText: { fontSize: 11, fontWeight: '700' },
-  filterContainer: { flexDirection: 'row', paddingHorizontal: 20, marginBottom: 16, gap: 10 },
-  filterPill: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: 24, flexDirection: 'row', alignItems: 'center' },
-  categoryPill: { flex: 1 },
+  filterContainer: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingBottom: 14, gap: 10 },
+  filterPill: { flexShrink: 0, paddingVertical: 10, paddingHorizontal: 16, borderRadius: 24, flexDirection: 'row', alignItems: 'center' },
+  categoryPill: { flexShrink: 0, maxWidth: 190 },
   filterText: { fontSize: 13, fontWeight: '700' },
   listContent: { paddingHorizontal: 20, paddingBottom: 40, flexGrow: 1 },
   sectionHeader: { fontSize: 12, fontWeight: '700', textTransform: 'uppercase', paddingVertical: 10, letterSpacing: 0.5 },
