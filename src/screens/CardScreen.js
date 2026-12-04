@@ -143,7 +143,7 @@ export default function CardScreen({ navigation }) {
   // new card's PAN pre-exposed just because the previous one was open.
   useEffect(() => {
     setShowDetails(false);
-  }, [activeIndex]);
+  }, [activeIndex, activeCard?.id, activeCard?.isFrozen]);
 
   // Exposed card details are temporary: hide automatically after 20 seconds,
   // and immediately whenever the app is backgrounded or this screen blurs.
@@ -151,7 +151,7 @@ export default function CardScreen({ navigation }) {
     if (!showDetails) return undefined;
     const timeout = setTimeout(() => setShowDetails(false), 20000);
     return () => clearTimeout(timeout);
-  }, [showDetails, activeIndex]);
+  }, [showDetails, activeIndex, activeCard?.id]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
