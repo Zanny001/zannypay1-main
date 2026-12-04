@@ -83,6 +83,7 @@ export default function TransactionDetailScreen({ route, navigation }) {
   const [statusLoading, setStatusLoading] = useState(false);
   const [resolvedBankLogoUri, setResolvedBankLogoUri] = useState(null);
   const [bankLogoFailed, setBankLogoFailed] = useState(false);
+  const [brandLogoFailed, setBrandLogoFailed] = useState(false);
 
   // Prisma Decimal fields serialize as strings over JSON — always coerce with Number().
   const amount = Number(displayTxn.amount ?? 0);
@@ -349,7 +350,7 @@ export default function TransactionDetailScreen({ route, navigation }) {
         <View style={styles.receiptWrapper}>
           <ViewShot ref={receiptRef} options={{ format: 'png', quality: 1 }} style={[styles.receiptCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <View style={styles.logoRow}>
-              <Image source={BRAND_LOGO} style={styles.brandLogo} resizeMode="contain" accessibilityLabel="ZannyPay logo" />
+              {!brandLogoFailed ? <Image source={BRAND_LOGO} style={styles.brandLogo} resizeMode="contain" accessibilityLabel="ZannyPay logo" onError={() => setBrandLogoFailed(true)} /> : <View style={styles.brandLogoFallback}><Text style={styles.brandLogoFallbackText}>Z</Text></View>}
               <Text style={[styles.logoName, { color: theme.text }]}>ZannyPay</Text>
             </View>
 
@@ -556,6 +557,8 @@ const styles = StyleSheet.create({
 
   logoRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 24 },
   brandLogo: { width: 38, height: 38, borderRadius: 9, marginRight: 10 },
+  brandLogoFallback: { width: 38, height: 38, borderRadius: 10, marginRight: 10, backgroundColor: '#06194A', alignItems: 'center', justifyContent: 'center' },
+  brandLogoFallbackText: { color: '#22B8E6', fontSize: 20, fontWeight: '900' },
   logoName: { color: '#fff', fontSize: 16, fontWeight: '800' },
   bankIdentity: { flex: 1.15, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 8 },
   bankLogo: { width: 28, height: 28, borderRadius: 8, backgroundColor: '#fff' },
