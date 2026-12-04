@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { useWallet } from '../context/WalletContext';
 import { useAlert } from '../context/AlertContext';
+import { buildVtpassTransactionSnapshot } from '../utils/vtpassTransactionSnapshot';
 import { isVtpassBillerConfirmed } from '../utils/vtpassBillerVerification';
 import { requiresVtpassVariation } from '../utils/vtpassProductSelection';
 
