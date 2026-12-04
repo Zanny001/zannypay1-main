@@ -460,7 +460,7 @@ export default function TransactionDetailScreen({ route, navigation }) {
 
               <View style={[styles.detailRow, { borderBottomColor: theme.border }]}>
                 <Text style={[styles.detailLabel, { color: theme.textMuted }]}>Reference ID</Text>
-                <Text style={[styles.detailValue, { fontSize: 11 }]}>{reference}</Text>
+                <Text style={[styles.detailValue, { color: theme.text, fontSize: 11 }]}>{reference}</Text>
               </View>
               {!!displayTxn.providerStatus && (
                 <View style={[styles.detailRow, { borderBottomColor: theme.border }]}>
