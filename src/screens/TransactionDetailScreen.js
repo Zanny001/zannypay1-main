@@ -19,18 +19,11 @@ import { useWallet } from '../context/WalletContext';
 import { normalizeTransactionStatus, TRANSACTION_STATUS_LABELS } from '../utils/transactionStatus';
 import { mergeVtpassReceipt } from '../utils/vtpassReceipt';
 import { maskReceiptIdentifier } from '../utils/receiptPrivacy';
+import { buildReceiptTimeline } from '../utils/receiptTimeline';
 
 const { width } = Dimensions.get('window');
 
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>\"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', "'": '&#39;' }[char]));
-
-const STATUS_STEPS = {
-  completed: ['Transaction completed', 'Completion confirmed', 'Ledger entry posted'],
-  pending: ['Payment initiated', 'Processing', 'Awaiting confirmation'],
-  failed: ['Payment failed', 'No further processing', 'Check wallet activity'],
-  reversed: ['Payment reversed', 'Reversal recorded', 'Check wallet activity'],
-  refunded: ['Refund recorded', 'Refund status confirmed', 'Check wallet activity'],
-};
 
 // Human-readable transaction type derived from the real category/type the
 // backend recorded — no fabricated fields, only what actually happened.
@@ -101,11 +94,12 @@ export default function TransactionDetailScreen({ route, navigation }) {
     refunded: colors.info,
   }[normalizedStatus];
   const statusDotColor = statusColor;
-  const steps = STATUS_STEPS[normalizedStatus];
+  const timelineEvents = buildReceiptTimeline(displayTxn, normalizedStatus, transactionTimestamp);
 
   const category = String(displayTxn.category || '').toLowerCase();
   const isExternalBankTransfer = category === 'external_bank_transfer';
-  const isVtpassTransaction = Boolean(displayTxn.providerRequestId || displayTxn.providerServiceId) ||
+  const hasVtpassReference = Boolean(displayTxn.providerRequestId || displayTxn.providerServiceId);
+  const isVtpassTransaction = hasVtpassReference ||
     ['airtime', 'data', 'bill_payment'].includes(category);
   const recipientName = displayTxn.recipientName ||
     (isExternalBankTransfer ? String(displayTxn.title || '').replace(/^Bank transfer to\s*/i, '').trim() : '') ||
@@ -132,7 +126,7 @@ export default function TransactionDetailScreen({ route, navigation }) {
   // provider request ID and never submits a second purchase from this path.
   useEffect(() => {
     let active = true;
-    if (!isVtpassTransaction || normalizedStatus !== 'pending' || !displayTxn.id) {
+    if (!hasVtpassReference || normalizedStatus !== 'pending' || !displayTxn.id) {
       return () => {
         active = false;
       };
@@ -155,7 +149,7 @@ export default function TransactionDetailScreen({ route, navigation }) {
     return () => {
       active = false;
     };
-  }, [displayTxn.id, fetchVtpassBillTransaction, isVtpassTransaction, normalizedStatus]);
+  }, [displayTxn.id, fetchVtpassBillTransaction, hasVtpassReference, normalizedStatus]);
 
   const checkVtpassStatus = async () => {
     setStatusLoading(true);
@@ -340,15 +334,16 @@ export default function TransactionDetailScreen({ route, navigation }) {
               <Text style={styles.dateText}>{formatDate(transactionTimestamp)}</Text>
             </View>
 
-            {!isInvoice && (
+            {!isInvoice && timelineEvents.length > 0 && (
               <View style={styles.timeline}>
-                {steps.map((label, idx) => (
-                  <React.Fragment key={idx}>
+                {timelineEvents.map((event, idx) => (
+                  <React.Fragment key={event.key}>
                     <View style={styles.timelineStep}>
                       <View style={[styles.dot, { backgroundColor: statusDotColor }]} />
-                      <Text style={styles.stepTitle}>{label}</Text>
+                      <Text style={styles.stepTitle}>{event.label}</Text>
+                      <Text style={styles.stepDate}>{formatDate(event.timestamp)}</Text>
                     </View>
-                    {idx < steps.length - 1 && (
+                    {idx < timelineEvents.length - 1 && (
                       <View style={[styles.line, { backgroundColor: statusDotColor }]} />
                     )}
                   </React.Fragment>
@@ -468,7 +463,7 @@ export default function TransactionDetailScreen({ route, navigation }) {
           {renderSerratedEdge(true)}
           {renderSerratedEdge(false)}
         </View>
-        {isVtpassTransaction && normalizedStatus === 'pending' && (
+        {isVtpassTransaction && hasVtpassReference && normalizedStatus === 'pending' && (
           <TouchableOpacity style={styles.statusRefreshButton} onPress={checkVtpassStatus} disabled={statusLoading}>
             <Ionicons name="refresh" size={17} color="#35D6F5" />
             <Text style={styles.statusRefreshText}>{statusLoading ? 'Checking provider…' : 'Refresh provider status'}</Text>
@@ -521,9 +516,10 @@ const styles = StyleSheet.create({
   dateText: { color: '#A9C1E3', fontSize: 12, marginTop: 4 },
 
   timeline: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 26, paddingHorizontal: 10 },
-  timelineStep: { alignItems: 'center', width: 80 },
+  timelineStep: { alignItems: 'center', width: 104 },
   dot: { width: 14, height: 14, borderRadius: 7, marginBottom: 8 },
   stepTitle: { color: '#fff', fontSize: 10, textAlign: 'center' },
+  stepDate: { color: '#A9C1E3', fontSize: 8, textAlign: 'center', marginTop: 3 },
   line: { flex: 1, height: 2, marginTop: 6 },
 
   dashedLine: { height: 1, borderStyle: 'dashed', borderWidth: 1, borderColor: '#1B3B57', borderRadius: 1, marginBottom: 18 },

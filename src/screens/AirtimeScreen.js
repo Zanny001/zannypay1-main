@@ -7,6 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { useWallet } from '../context/WalletContext';
 import { useAlert } from '../context/AlertContext';
+import { buildVtpassTransactionSnapshot } from '../utils/vtpassTransactionSnapshot';
 
 const PROVIDERS = [
   { label: 'MTN', airtime: 'mtn', data: 'mtn-data' },
@@ -170,6 +171,15 @@ export default function AirtimeScreen({ navigation, route }) {
     setPin('');
     if (result?.ok && result.data) {
       setPurchaseResult(result.data);
+      const receiptTxn = buildVtpassTransactionSnapshot(result.data, {
+        category: activeTab === 'Airtime' ? 'airtime' : 'data',
+        title: `${provider} ${activeTab}`,
+        amount: selectedAmount,
+      });
+      if (receiptTxn) {
+        navigation.navigate('TransactionDetail', { txn: receiptTxn });
+        return;
+      }
       if (result.data.status === 'completed') {
         alert('Purchase successful', result.data.message || 'Your purchase has been completed.', null, { type: 'success' });
       } else if (result.data.status === 'failed') {
@@ -190,18 +200,23 @@ export default function AirtimeScreen({ navigation, route }) {
   };
 
   const checkPurchaseStatus = async () => {
-    if (!purchaseResult?.transactionId) {
-      alert('Status unavailable', 'Open the transaction from your transaction history to check its latest status.', null, { type: 'info' });
-      return;
-    }
     setStatusLoading(true);
-    const result = await fetchVtpassBillTransaction(purchaseResult.transactionId);
+    const result = await fetchVtpassBillTransaction(purchaseResult?.transactionId || null);
     setStatusLoading(false);
     if (!result?.ok) {
       alert('Unable to check status', result?.error || 'Please try again shortly.', null, { type: 'error' });
       return;
     }
     setPurchaseResult(result.data);
+    const receiptTxn = buildVtpassTransactionSnapshot(result.data, {
+      category: activeTab === 'Airtime' ? 'airtime' : 'data',
+      title: `${provider} ${activeTab}`,
+      amount: selectedAmount,
+    });
+    if (receiptTxn) {
+      navigation.navigate('TransactionDetail', { txn: receiptTxn });
+      return;
+    }
     if (result.data?.status === 'completed') {
       alert('Purchase successful', result.data.message || 'The provider confirmed your purchase.', null, { type: 'success' });
     } else if (result.data?.status === 'failed') {
@@ -256,7 +271,10 @@ export default function AirtimeScreen({ navigation, route }) {
       `Amount: ${formatNaira(purchaseResult.amount ?? selectedAmount)}`,
       `Recipient: ${purchaseResult.customer || `••••${normalizedPhone.slice(-4)}`}`,
       purchaseResult.reference ? `Reference: ${purchaseResult.reference}` : null,
+      purchaseResult.providerRequestId ? `Provider request: ${purchaseResult.providerRequestId}` : null,
       purchaseResult.providerTransactionId ? `Provider transaction: ${purchaseResult.providerTransactionId}` : null,
+      purchaseResult.providerStatus ? `Provider status: ${purchaseResult.providerStatus}` : null,
+      purchaseResult.providerLastCheckedAt ? `Last provider check: ${new Date(purchaseResult.providerLastCheckedAt).toLocaleString('en-NG')}` : null,
       purchaseResult.createdAt ? `Date: ${new Date(purchaseResult.createdAt).toLocaleString('en-NG')}` : null,
       purchaseResult.message || null,
       'This receipt reflects the latest status confirmed by ZannyPay.'
@@ -410,6 +428,10 @@ export default function AirtimeScreen({ navigation, route }) {
             <Text style={[styles.stateText, { color: theme.textMuted }]}>{purchaseResult.message || 'Transaction status is being confirmed.'}</Text>
             <View style={[styles.receiptDetails, { borderTopColor: theme.border }]}>
               <View style={styles.receiptRow}>
+                <Text style={[styles.receiptLabel, { color: theme.textMuted }]}>Service</Text>
+                <Text style={[styles.receiptValue, { color: theme.text }]}>{purchaseResult.product || `${provider} ${activeTab}`}</Text>
+              </View>
+              <View style={styles.receiptRow}>
                 <Text style={[styles.receiptLabel, { color: theme.textMuted }]}>Amount</Text>
                 <Text style={[styles.receiptValue, { color: theme.text }]}>{formatNaira(purchaseResult.amount ?? selectedAmount)}</Text>
               </View>
@@ -421,6 +443,24 @@ export default function AirtimeScreen({ navigation, route }) {
                 <View style={styles.receiptRow}>
                   <Text style={[styles.receiptLabel, { color: theme.textMuted }]}>Reference</Text>
                   <Text selectable style={[styles.receiptValue, { color: theme.text }]}>{purchaseResult.reference}</Text>
+                </View>
+              )}
+              {!!purchaseResult.providerRequestId && (
+                <View style={styles.receiptRow}>
+                  <Text style={[styles.receiptLabel, { color: theme.textMuted }]}>Provider request</Text>
+                  <Text selectable style={[styles.receiptValue, { color: theme.text }]}>{purchaseResult.providerRequestId}</Text>
+                </View>
+              )}
+              {!!purchaseResult.providerStatus && (
+                <View style={styles.receiptRow}>
+                  <Text style={[styles.receiptLabel, { color: theme.textMuted }]}>Provider status</Text>
+                  <Text style={[styles.receiptValue, { color: theme.text }]}>{purchaseResult.providerStatus}</Text>
+                </View>
+              )}
+              {!!purchaseResult.providerLastCheckedAt && (
+                <View style={styles.receiptRow}>
+                  <Text style={[styles.receiptLabel, { color: theme.textMuted }]}>Last provider check</Text>
+                  <Text style={[styles.receiptValue, { color: theme.text }]}>{new Date(purchaseResult.providerLastCheckedAt).toLocaleString('en-NG')}</Text>
                 </View>
               )}
               {!!purchaseResult.providerTransactionId && (
@@ -452,7 +492,7 @@ export default function AirtimeScreen({ navigation, route }) {
                 {purchaseResult.status === 'completed' || purchaseResult.status === 'failed' ? 'Share receipt' : 'Share transaction details'}
               </Text>
             </TouchableOpacity>
-            {purchaseResult.status === 'pending' && !!purchaseResult.transactionId && (
+            {purchaseResult.status === 'pending' && (
               <TouchableOpacity onPress={checkPurchaseStatus} disabled={statusLoading} style={[styles.statusButton, { borderColor: theme.primary }]}>
                 {statusLoading ? <ActivityIndicator color={theme.primary} /> : <Ionicons name="refresh" size={16} color={theme.primary} />}
                 <Text style={[styles.statusButtonText, { color: theme.primary }]}>Check transaction status</Text>

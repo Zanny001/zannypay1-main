@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { useWallet } from '../context/WalletContext';
 import { useAlert } from '../context/AlertContext';
+import { buildVtpassTransactionSnapshot } from '../utils/vtpassTransactionSnapshot';
 import { isVtpassBillerConfirmed } from '../utils/vtpassBillerVerification';
 import { requiresVtpassVariation } from '../utils/vtpassProductSelection';
 
@@ -215,6 +216,15 @@ export default function BillsScreen({ navigation, route }) {
     setPin('');
     if (result?.ok && result.data) {
       setPurchaseResult(result.data);
+      const receiptTxn = buildVtpassTransactionSnapshot(result.data, {
+        category: 'bill_payment',
+        title: service?.name || activeCategory?.label || 'Bill payment',
+        amount: selectedAmount,
+      });
+      if (receiptTxn) {
+        navigation.navigate('TransactionDetail', { txn: receiptTxn });
+        return;
+      }
       alert(result.data.status === 'completed' ? 'Payment successful' : result.data.status === 'failed' ? 'Payment failed' : 'Payment processing',
         result.data.message || 'The provider status has been recorded.', null,
         { type: result.data.status === 'completed' ? 'success' : result.data.status === 'failed' ? 'error' : 'info' });
@@ -227,15 +237,23 @@ export default function BillsScreen({ navigation, route }) {
   };
 
   const checkStatus = async () => {
-    if (!purchaseResult?.transactionId) return;
     setStatusLoading(true);
-    const result = await fetchVtpassBillTransaction(purchaseResult.transactionId);
+    const result = await fetchVtpassBillTransaction(purchaseResult?.transactionId || null);
     setStatusLoading(false);
     if (!result?.ok) {
       alert('Status unavailable', result?.error || 'Try again shortly.', null, { type: 'error' });
       return;
     }
     setPurchaseResult(result.data);
+    const receiptTxn = buildVtpassTransactionSnapshot(result.data, {
+      category: 'bill_payment',
+      title: service?.name || activeCategory?.label || 'Bill payment',
+      amount: selectedAmount,
+    });
+    if (receiptTxn) {
+      navigation.navigate('TransactionDetail', { txn: receiptTxn });
+      return;
+    }
     alert(result.data.status === 'completed' ? 'Payment completed' : result.data.status === 'failed' ? 'Payment failed' : 'Still processing',
       result.data.message || 'The latest provider status has been retrieved.', null,
       { type: result.data.status === 'completed' ? 'success' : result.data.status === 'failed' ? 'error' : 'info' });
@@ -251,7 +269,10 @@ export default function BillsScreen({ navigation, route }) {
       `Amount: ${money(purchaseResult.amount ?? selectedAmount)}`,
       `Customer: ${purchaseResult.customer || 'Protected'}`,
       purchaseResult.reference ? `Reference: ${purchaseResult.reference}` : null,
+      purchaseResult.providerRequestId ? `Provider request: ${purchaseResult.providerRequestId}` : null,
       purchaseResult.providerTransactionId ? `Provider ID: ${purchaseResult.providerTransactionId}` : null,
+      purchaseResult.providerStatus ? `Provider status: ${purchaseResult.providerStatus}` : null,
+      purchaseResult.providerLastCheckedAt ? `Last provider check: ${new Date(purchaseResult.providerLastCheckedAt).toLocaleString('en-NG')}` : null,
       purchaseResult.createdAt ? `Date: ${new Date(purchaseResult.createdAt).toLocaleString('en-NG')}` : null,
       purchaseResult.message,
     ].filter(Boolean).join('\\n');
@@ -426,12 +447,17 @@ export default function BillsScreen({ navigation, route }) {
               <View style={[styles.resultCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                 <Text style={[styles.resultTitle, { color: theme.text }]}>{purchaseResult.status === 'completed' ? 'Payment completed' : purchaseResult.status === 'failed' ? 'Payment failed' : 'Payment pending'}</Text>
                 <Text style={[styles.bodyText, { color: theme.textMuted, marginTop: 6 }]}>{purchaseResult.message || 'The provider status is being checked.'}</Text>
-                <Text style={[styles.bodyText, { color: theme.textMuted, marginTop: 8 }]}>Amount: {money(purchaseResult.amount ?? selectedAmount)}</Text>
+                <Text style={[styles.bodyText, { color: theme.textMuted, marginTop: 8 }]}>Service: {purchaseResult.product || service?.name || activeCategory?.label || 'Bill payment'}</Text>
+                <Text style={[styles.bodyText, { color: theme.textMuted, marginTop: 5 }]}>Customer: {purchaseResult.customer || 'Protected'}</Text>
+                <Text style={[styles.bodyText, { color: theme.textMuted, marginTop: 5 }]}>Amount: {money(purchaseResult.amount ?? selectedAmount)}</Text>
                 {!!purchaseResult.reference && <Text selectable style={[styles.bodyText, { color: theme.textMuted, marginTop: 5 }]}>Reference: {purchaseResult.reference}</Text>}
+                {!!purchaseResult.providerRequestId && <Text selectable style={[styles.bodyText, { color: theme.textMuted, marginTop: 5 }]}>Provider request: {purchaseResult.providerRequestId}</Text>}
                 {!!purchaseResult.providerTransactionId && <Text selectable style={[styles.bodyText, { color: theme.textMuted, marginTop: 5 }]}>Provider ID: {purchaseResult.providerTransactionId}</Text>}
+                {!!purchaseResult.providerStatus && <Text style={[styles.bodyText, { color: theme.textMuted, marginTop: 5 }]}>Provider status: {purchaseResult.providerStatus}</Text>}
+                {!!purchaseResult.providerLastCheckedAt && <Text style={[styles.bodyText, { color: theme.textMuted, marginTop: 5 }]}>Last provider check: {new Date(purchaseResult.providerLastCheckedAt).toLocaleString('en-NG')}</Text>}
                 {!!purchaseResult.purchasedCode && <Text selectable style={[styles.tokenText, { color: theme.text }]}>{purchaseResult.purchasedCode}</Text>}
                 <TouchableOpacity onPress={shareReceipt} style={[styles.secondaryButton, { borderColor: theme.primary }]}><Ionicons name="share-outline" size={16} color={theme.primary} /><Text style={[styles.secondaryButtonText, { color: theme.primary }]}>Share receipt</Text></TouchableOpacity>
-                {purchaseResult.status === 'pending' && purchaseResult.transactionId && <TouchableOpacity onPress={checkStatus} disabled={statusLoading} style={[styles.secondaryButton, { borderColor: theme.border }]}>{statusLoading ? <ActivityIndicator color={theme.primary} /> : <Ionicons name="refresh" size={16} color={theme.primary} />}<Text style={[styles.secondaryButtonText, { color: theme.primary }]}>Check status</Text></TouchableOpacity>}
+                {purchaseResult.status === 'pending' && <TouchableOpacity onPress={checkStatus} disabled={statusLoading} style={[styles.secondaryButton, { borderColor: theme.border }]}>{statusLoading ? <ActivityIndicator color={theme.primary} /> : <Ionicons name="refresh" size={16} color={theme.primary} />}<Text style={[styles.secondaryButtonText, { color: theme.primary }]}>Check status</Text></TouchableOpacity>}
               </View>
             )}
 

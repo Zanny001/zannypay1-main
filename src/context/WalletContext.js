@@ -4,6 +4,7 @@ import * as SecureStore from 'expo-secure-store';
 import { saveJSON, loadJSON, removeKey } from '../utils/storage';
 import { apiGet, apiPost, apiPatch, apiDelete, getSavedToken, saveToken, clearToken, generateIdempotencyKey } from '../services/apiClient';
 import { isDefinitiveVtpassRejection } from '../utils/vtpassPurchaseError';
+import { buildVtpassPurchaseFingerprint } from '../utils/vtpassPurchaseFingerprint';
 import { logLoginActivity } from '../utils/loginActivity';
 import { hasPendingWebLogout, markWebLogoutPending, clearWebLogoutPending } from '../utils/webLogoutIntent';
 import { SyncEngine } from '../services/SyncEngine';
@@ -716,16 +717,47 @@ export function WalletProvider({ children }) {
   }, []);
 
   const purchaseVtpassBill = useCallback(async (payload) => {
-    const fingerprint = JSON.stringify({
-      identifier: payload.identifier,
-      serviceID: payload.serviceID,
-      variation_code: payload.variation_code || null,
-      billersCode: String(payload.billersCode || '').trim(),
-      amount: Number(payload.amount),
-      phone: String(payload.phone || '').trim(),
-    });
+    const fingerprint = buildVtpassPurchaseFingerprint(payload);
     let attempt = vtpassAttemptRef.current || await loadJSON(STORAGE_KEYS.VTPASS_ATTEMPT, null);
-    if (attempt?.userId && attempt.userId !== user?.id) attempt = null;
+    if (attempt?.userId && attempt.userId !== user?.id) {
+      attempt = null;
+      vtpassAttemptRef.current = null;
+      await saveJSON(STORAGE_KEYS.VTPASS_ATTEMPT, null);
+    }
+
+    // A request can time out after the backend has committed its reservation
+    // but before the app receives the transaction ID. Recover by the original
+    // idempotency key before considering another POST.
+    if (attempt && !attempt.transactionId && attempt.key) {
+      try {
+        const recovered = await apiGet(
+          `/wallet/bill-transactions/by-key/${encodeURIComponent(attempt.key)}`,
+        );
+        if (recovered?.transactionId && recovered?.status) {
+          attempt = { ...attempt, transactionId: recovered.transactionId };
+          if (['completed', 'failed', 'reversed', 'refunded'].includes(recovered.status)) {
+            vtpassAttemptRef.current = null;
+            await saveJSON(STORAGE_KEYS.VTPASS_ATTEMPT, null);
+          } else {
+            vtpassAttemptRef.current = attempt;
+            await saveJSON(STORAGE_KEYS.VTPASS_ATTEMPT, attempt);
+          }
+          await syncWallet();
+          return { ok: true, data: recovered, idempotencyKey: attempt.key, recovered: true };
+        }
+      } catch (err) {
+        if (err?.status !== 404) {
+          return {
+            ok: false,
+            pending: true,
+            transactionId: null,
+            idempotencyKey: attempt.key,
+            error: 'We are still checking your previous purchase. Do not submit another payment yet.',
+            uncertain: true,
+          };
+        }
+      }
+    }
 
     // Never let a different bill replace an unresolved reservation. The same
     // idempotency key is reused after timeouts and app restarts.
@@ -786,15 +818,39 @@ export function WalletProvider({ children }) {
     }
   }, [syncWallet, user?.id]);
 
-  const fetchVtpassBillTransaction = useCallback(async (transactionId) => {
+  const fetchVtpassBillTransaction = useCallback(async (transactionId = null) => {
     try {
-      const res = await apiGet(`/wallet/bill-transactions/${encodeURIComponent(transactionId)}`);
-      // A pending requery may still update providerStatus/last-checked data.
-      // Keep the wallet's transaction list in step with every successful read.
-      await syncWallet();
-      if (res?.status === 'completed' || res?.status === 'failed') {
-        const attempt = vtpassAttemptRef.current || await loadJSON(STORAGE_KEYS.VTPASS_ATTEMPT, null);
-        if (!attempt?.transactionId || attempt.transactionId === transactionId) {
+      let res;
+      let attempt = null;
+      if (transactionId) {
+        res = await apiGet(`/wallet/bill-transactions/${encodeURIComponent(transactionId)}`);
+      } else {
+        attempt = vtpassAttemptRef.current || await loadJSON(STORAGE_KEYS.VTPASS_ATTEMPT, null);
+        if (attempt?.userId && attempt.userId !== user?.id) {
+          vtpassAttemptRef.current = null;
+          await saveJSON(STORAGE_KEYS.VTPASS_ATTEMPT, null);
+          return { ok: false, error: 'There is no recoverable pending purchase on this device.' };
+        }
+        if (!attempt?.key) {
+          return { ok: false, error: 'There is no recoverable pending purchase on this device.' };
+        }
+        res = await apiGet(
+          `/wallet/bill-transactions/by-key/${encodeURIComponent(attempt.key)}`,
+        );
+        if (!res?.transactionId) {
+          return { ok: false, error: 'The previous purchase has not been recorded yet.' };
+        }
+        attempt = { ...attempt, transactionId: res.transactionId };
+        vtpassAttemptRef.current = attempt;
+        await saveJSON(STORAGE_KEYS.VTPASS_ATTEMPT, attempt);
+      }
+
+      // Provider status is authoritative even if a subsequent wallet refresh
+      // is temporarily unavailable.
+      await syncWallet().catch(() => {});
+      if (['completed', 'failed', 'reversed', 'refunded'].includes(res?.status)) {
+        attempt = vtpassAttemptRef.current || await loadJSON(STORAGE_KEYS.VTPASS_ATTEMPT, null);
+        if (attempt?.transactionId === res.transactionId) {
           vtpassAttemptRef.current = null;
           await saveJSON(STORAGE_KEYS.VTPASS_ATTEMPT, null);
         }
@@ -803,7 +859,7 @@ export function WalletProvider({ children }) {
     } catch (err) {
       return { ok: false, error: err.message };
     }
-  }, [syncWallet]);
+  }, [syncWallet, user?.id]);
 
   const payBill = useCallback(async ({ billerName, category, amount, reference, pin, pointsToRedeem }) => {
     try {
