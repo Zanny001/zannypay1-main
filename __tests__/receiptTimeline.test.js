@@ -43,7 +43,7 @@ describe('buildReceiptTimeline', () => {
 
     expect(events.map((event) => event.label)).toEqual([
       'Transaction created',
-      'Transaction status updated',
+      'Transaction record updated',
     ]);
   });
 
@@ -70,4 +70,23 @@ describe('buildReceiptTimeline', () => {
     expect(events).toHaveLength(1);
     expect(events[0].timestamp).toBe('2026-12-04T09:00:00.000Z');
   });
+
+  it('sorts recorded events chronologically when provider timestamps arrive out of order', () => {
+    const events = buildReceiptTimeline(
+      {
+        createdAt: '2026-12-04T09:00:00.000Z',
+        providerLastCheckedAt: '2026-12-04T09:05:00.000Z',
+        updatedAt: '2026-12-04T09:03:00.000Z',
+      },
+      'completed',
+    );
+
+    expect(events.map((event) => event.timestamp)).toEqual([
+      '2026-12-04T09:00:00.000Z',
+      '2026-12-04T09:03:00.000Z',
+      '2026-12-04T09:05:00.000Z',
+    ]);
+    expect(events[1].label).toBe('Transaction record updated');
+  });
+
 });
