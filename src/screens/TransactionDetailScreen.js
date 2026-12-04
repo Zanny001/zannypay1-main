@@ -407,9 +407,9 @@ export default function TransactionDetailScreen({ route, navigation }) {
                 </View>
               </View>
 
-              {!isInvoice && (
+              {hasCustomerFee && (
                 <View style={styles.detailRow}>
-                  <Text style={styles.detailLabel}>Fee</Text>
+                  <Text style={styles.detailLabel}>Service fee</Text>
                   <Text style={styles.detailValue}>{formatCurrency(fee)}</Text>
                 </View>
               )}
