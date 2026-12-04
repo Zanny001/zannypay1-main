@@ -521,7 +521,7 @@ export default function CardScreen({ navigation }) {
                     <Text style={[styles.serviceLabel, { color: theme.text }]}>Manage Limits</Text>
                   </PressableScale>
                   <PressableScale style={styles.serviceItem} onPress={handleRemoveCard}>
-                    <Ionicons name="trash-outline" size={20} color={colors.danger} />
+                    <Ionicons name="trash-outline" size={20} color={theme.danger} />
                     <Text style={[styles.serviceLabel, { color: colors.danger }]}>Remove Card</Text>
                   </PressableScale>
                 </View>
