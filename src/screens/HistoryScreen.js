@@ -51,16 +51,34 @@ export default function HistoryScreen({ navigation }) {
         <View style={styles.backBtn} />
       </View>
 
-      <View style={styles.flowMetrics}>
-        <Text style={[styles.metricsLabel, { color: theme.textMuted }]}>
-          In <Text style={[styles.metricsValue, { color: theme.success }]}>{formatCurrency(totals.in)}</Text>
-        </Text>
-        <Text style={[styles.metricsLabel, { color: theme.textMuted, marginLeft: 14 }]}>
-          Out <Text style={[styles.metricsValue, { color: theme.danger }]}>{formatCurrency(totals.out)}</Text>
-        </Text>
-        <Text style={[styles.metricsLabel, { color: theme.textMuted, marginLeft: 14 }]}>
-          Pending ({totals.pendingCount}) <Text style={[styles.metricsValue, { color: theme.warning }]}>{formatCurrency(totals.pending)}</Text>
-        </Text>
+      <View style={styles.summaryCards}>
+        <View style={[styles.summaryCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <View style={styles.summaryTop}>
+            <View style={[styles.summaryIcon, { backgroundColor: theme.surfaceAlt }]}>
+              <Ionicons name="arrow-down-circle-outline" size={17} color={theme.success} />
+            </View>
+            <Text style={[styles.summaryLabel, { color: theme.textMuted }]}>Money in</Text>
+          </View>
+          <Text style={[styles.summaryValue, { color: theme.text }]}>{formatCurrency(totals.in)}</Text>
+        </View>
+        <View style={[styles.summaryCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <View style={styles.summaryTop}>
+            <View style={[styles.summaryIcon, { backgroundColor: theme.surfaceAlt }]}>
+              <Ionicons name="arrow-up-circle-outline" size={17} color={theme.danger} />
+            </View>
+            <Text style={[styles.summaryLabel, { color: theme.textMuted }]}>Money out</Text>
+          </View>
+          <Text style={[styles.summaryValue, { color: theme.text }]}>{formatCurrency(totals.out)}</Text>
+        </View>
+        <View style={[styles.summaryCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <View style={styles.summaryTop}>
+            <View style={[styles.summaryIcon, { backgroundColor: theme.surfaceAlt }]}>
+              <Ionicons name="time-outline" size={17} color={theme.warning} />
+            </View>
+            <Text style={[styles.summaryLabel, { color: theme.textMuted }]}>Pending · {totals.pendingCount}</Text>
+          </View>
+          <Text style={[styles.summaryValue, { color: theme.text }]}>{formatCurrency(totals.pending)}</Text>
+        </View>
       </View>
 
       <View style={[styles.searchContainer, { backgroundColor: theme.surface, borderColor: theme.border }]}>
@@ -172,9 +190,12 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, marginBottom: 10 },
   backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'center', borderRadius: 20 },
   title: { fontSize: 20, fontWeight: '800' },
-  flowMetrics: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 20, marginBottom: 14, rowGap: 6 },
-  metricsLabel: { fontSize: 12 },
-  metricsValue: { fontWeight: '700' },
+  summaryCards: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 20, marginBottom: 14, gap: 8 },
+  summaryCard: { flexGrow: 1, flexBasis: 0, minWidth: 94, borderWidth: 1, borderRadius: 15, padding: 11 },
+  summaryTop: { flexDirection: 'row', alignItems: 'center', gap: 7, marginBottom: 9 },
+  summaryIcon: { width: 27, height: 27, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  summaryLabel: { flexShrink: 1, fontSize: 10, fontWeight: '700' },
+  summaryValue: { fontSize: 13, fontWeight: '800', letterSpacing: -0.2 },
   searchContainer: { minHeight: 48, marginHorizontal: 20, marginBottom: 12, paddingHorizontal: 14, borderWidth: 1, borderRadius: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
   searchInput: { flex: 1, minWidth: 0, fontSize: 13, paddingVertical: 10 },
   rangeContainer: { paddingHorizontal: 20, paddingBottom: 14, gap: 8 },
