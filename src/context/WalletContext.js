@@ -719,7 +719,45 @@ export function WalletProvider({ children }) {
   const purchaseVtpassBill = useCallback(async (payload) => {
     const fingerprint = buildVtpassPurchaseFingerprint(payload);
     let attempt = vtpassAttemptRef.current || await loadJSON(STORAGE_KEYS.VTPASS_ATTEMPT, null);
-    if (attempt?.userId && attempt.userId !== user?.id) attempt = null;
+    if (attempt?.userId && attempt.userId !== user?.id) {
+      attempt = null;
+      vtpassAttemptRef.current = null;
+      await saveJSON(STORAGE_KEYS.VTPASS_ATTEMPT, null);
+    }
+
+    // A request can time out after the backend has committed its reservation
+    // but before the app receives the transaction ID. Recover by the original
+    // idempotency key before considering another POST.
+    if (attempt && !attempt.transactionId && attempt.key) {
+      try {
+        const recovered = await apiGet(
+          `/wallet/bill-transactions/by-key/${encodeURIComponent(attempt.key)}`,
+        );
+        if (recovered?.transactionId && recovered?.status) {
+          attempt = { ...attempt, transactionId: recovered.transactionId };
+          if (['completed', 'failed', 'reversed', 'refunded'].includes(recovered.status)) {
+            vtpassAttemptRef.current = null;
+            await saveJSON(STORAGE_KEYS.VTPASS_ATTEMPT, null);
+          } else {
+            vtpassAttemptRef.current = attempt;
+            await saveJSON(STORAGE_KEYS.VTPASS_ATTEMPT, attempt);
+          }
+          await syncWallet();
+          return { ok: true, data: recovered, idempotencyKey: attempt.key, recovered: true };
+        }
+      } catch (err) {
+        if (err?.status !== 404) {
+          return {
+            ok: false,
+            pending: true,
+            transactionId: null,
+            idempotencyKey: attempt.key,
+            error: 'We are still checking your previous purchase. Do not submit another payment yet.',
+            uncertain: true,
+          };
+        }
+      }
+    }
 
     // Never let a different bill replace an unresolved reservation. The same
     // idempotency key is reused after timeouts and app restarts.
@@ -788,7 +826,7 @@ export function WalletProvider({ children }) {
       await syncWallet();
       if (res?.status === 'completed' || res?.status === 'failed') {
         const attempt = vtpassAttemptRef.current || await loadJSON(STORAGE_KEYS.VTPASS_ATTEMPT, null);
-        if (!attempt?.transactionId || attempt.transactionId === transactionId) {
+        if (attempt?.transactionId === transactionId) {
           vtpassAttemptRef.current = null;
           await saveJSON(STORAGE_KEYS.VTPASS_ATTEMPT, null);
         }
