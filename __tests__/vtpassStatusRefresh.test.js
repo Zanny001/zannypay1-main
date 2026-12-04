@@ -5,8 +5,8 @@ describe('canRefreshVtpassTransaction', () => {
     expect(canRefreshVtpassTransaction({ providerRequestId: 'REQ-123' })).toBe(true);
   });
 
-  it('supports the receipt requestId alias', () => {
-    expect(canRefreshVtpassTransaction({ requestId: 'REQ-123' })).toBe(true);
+  it('rejects a generic requestId without the persisted provider request ID', () => {
+    expect(canRefreshVtpassTransaction({ requestId: 'REQ-123' })).toBe(false);
   });
 
   it('does not refresh legacy transactions with only a service ID or category', () => {
