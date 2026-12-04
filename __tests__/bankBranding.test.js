@@ -62,6 +62,7 @@ describe('Nigerian bank logo resolution', () => {
     expect(getBankIdentity({
       metadata: { recipient: { bank: { name: 'Zenith Bank', code: '057', logoUrl: 'https://untrusted.example/zenith.png' } } },
     })).toEqual({ name: 'Zenith Bank', code: '057', logoUrl: 'https://untrusted.example/zenith.png' });
+    expect(getBankIdentity({ bank: 'GTBank' })).toEqual({ name: 'GTBank', code: null, logoUrl: null });
   });
 
   it('rejects arbitrary remote URLs and non-CDN paths', () => {
