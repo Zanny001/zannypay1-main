@@ -117,9 +117,8 @@ export default function TransactionDetailScreen({ route, navigation }) {
   const recipientName = displayTxn.recipientName ||
     (isExternalBankTransfer ? String(displayTxn.title || '').replace(/^Bank transfer to\s*/i, '').trim() : '') ||
     'N/A';
-  const recipientBank = isExternalBankTransfer
-    ? (displayTxn.recipientBank || displayTxn.bank || null)
-    : null;
+  const bankIdentity = getBankIdentity(displayTxn);
+  const recipientBank = isExternalBankTransfer ? bankIdentity.name : null;
   const recipientAccountRaw = isExternalBankTransfer
     ? (displayTxn.recipientAccount || displayTxn.accountNumber || null)
     : (displayTxn.customerIdentifier || displayTxn.customer || null);
@@ -132,11 +131,8 @@ export default function TransactionDetailScreen({ route, navigation }) {
   const reference = displayTxn.reference || displayTxn.id;
   const providerReference = displayTxn.providerTransactionId || displayTxn.providerTransferId || null;
   const totalDebited = Number(displayTxn.totalDebited ?? (amount + fee));
-  const rawBankLogoUri = displayTxn.recipientBankLogo || displayTxn.bankLogoUrl || displayTxn.bankLogo || null;
-  const bankCode = String(
-    displayTxn.bankCode || displayTxn.recipientBankCode || displayTxn.metadata?.bankCode ||
-    String(displayTxn.subtitle || '').match(/^(\d{2,8})/)?.[1] || '',
-  ).trim();
+  const rawBankLogoUri = bankIdentity.logoUrl;
+  const bankCode = bankIdentity.code || String(displayTxn.subtitle || '').match(/^(\d{2,8})/)?.[1] || '';
   const bankLogoUri = isTrustedBankLogoUrl(rawBankLogoUri) ? rawBankLogoUri : resolvedBankLogoUri;
   const bankMonogram = String(recipientBank || 'Bank').trim().slice(0, 2).toUpperCase();
 
