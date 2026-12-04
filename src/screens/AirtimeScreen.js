@@ -252,7 +252,10 @@ export default function AirtimeScreen({ navigation, route }) {
       `Amount: ${formatNaira(purchaseResult.amount ?? selectedAmount)}`,
       `Recipient: ${purchaseResult.customer || `••••${normalizedPhone.slice(-4)}`}`,
       purchaseResult.reference ? `Reference: ${purchaseResult.reference}` : null,
+      purchaseResult.providerRequestId ? `Provider request: ${purchaseResult.providerRequestId}` : null,
       purchaseResult.providerTransactionId ? `Provider transaction: ${purchaseResult.providerTransactionId}` : null,
+      purchaseResult.providerStatus ? `Provider status: ${purchaseResult.providerStatus}` : null,
+      purchaseResult.providerLastCheckedAt ? `Last provider check: ${new Date(purchaseResult.providerLastCheckedAt).toLocaleString('en-NG')}` : null,
       purchaseResult.createdAt ? `Date: ${new Date(purchaseResult.createdAt).toLocaleString('en-NG')}` : null,
       purchaseResult.message || null,
       'This receipt reflects the latest status confirmed by ZannyPay.'
@@ -406,6 +409,10 @@ export default function AirtimeScreen({ navigation, route }) {
             <Text style={[styles.stateText, { color: theme.textMuted }]}>{purchaseResult.message || 'Transaction status is being confirmed.'}</Text>
             <View style={[styles.receiptDetails, { borderTopColor: theme.border }]}>
               <View style={styles.receiptRow}>
+                <Text style={[styles.receiptLabel, { color: theme.textMuted }]}>Service</Text>
+                <Text style={[styles.receiptValue, { color: theme.text }]}>{purchaseResult.product || `${provider} ${activeTab}`}</Text>
+              </View>
+              <View style={styles.receiptRow}>
                 <Text style={[styles.receiptLabel, { color: theme.textMuted }]}>Amount</Text>
                 <Text style={[styles.receiptValue, { color: theme.text }]}>{formatNaira(purchaseResult.amount ?? selectedAmount)}</Text>
               </View>
@@ -417,6 +424,24 @@ export default function AirtimeScreen({ navigation, route }) {
                 <View style={styles.receiptRow}>
                   <Text style={[styles.receiptLabel, { color: theme.textMuted }]}>Reference</Text>
                   <Text selectable style={[styles.receiptValue, { color: theme.text }]}>{purchaseResult.reference}</Text>
+                </View>
+              )}
+              {!!purchaseResult.providerRequestId && (
+                <View style={styles.receiptRow}>
+                  <Text style={[styles.receiptLabel, { color: theme.textMuted }]}>Provider request</Text>
+                  <Text selectable style={[styles.receiptValue, { color: theme.text }]}>{purchaseResult.providerRequestId}</Text>
+                </View>
+              )}
+              {!!purchaseResult.providerStatus && (
+                <View style={styles.receiptRow}>
+                  <Text style={[styles.receiptLabel, { color: theme.textMuted }]}>Provider status</Text>
+                  <Text style={[styles.receiptValue, { color: theme.text }]}>{purchaseResult.providerStatus}</Text>
+                </View>
+              )}
+              {!!purchaseResult.providerLastCheckedAt && (
+                <View style={styles.receiptRow}>
+                  <Text style={[styles.receiptLabel, { color: theme.textMuted }]}>Last provider check</Text>
+                  <Text style={[styles.receiptValue, { color: theme.text }]}>{new Date(purchaseResult.providerLastCheckedAt).toLocaleString('en-NG')}</Text>
                 </View>
               )}
               {!!purchaseResult.providerTransactionId && (
