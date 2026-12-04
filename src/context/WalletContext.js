@@ -5,6 +5,7 @@ import { saveJSON, loadJSON, removeKey } from '../utils/storage';
 import { apiGet, apiPost, apiPatch, apiDelete, getSavedToken, saveToken, clearToken, generateIdempotencyKey } from '../services/apiClient';
 import { isDefinitiveVtpassRejection } from '../utils/vtpassPurchaseError';
 import { logLoginActivity } from '../utils/loginActivity';
+import { hasPendingWebLogout, markWebLogoutPending, clearWebLogoutPending } from '../utils/webLogoutIntent';
 import { SyncEngine } from '../services/SyncEngine';
 import { BiometricAuth } from '../services/biometricAuth';
 import { registerForPushNotifications, unregisterPushNotifications } from '../utils/pushNotifications';
@@ -252,13 +253,14 @@ export function WalletProvider({ children }) {
           setLoan(null);
           setToken(null);
 
-          const session = await apiGet('/auth/web/session');
-          if (session?.authenticated && session.user) {
-            setUser(session.user);
-            await saveJSON(STORAGE_KEYS.USER, session.user);
-            setIsAuthenticated(true);
-            await syncWallet();
-          } else {
+          if (hasPendingWebLogout()) {
+            // Retry server-side revocation before allowing any session restore.
+            // If this request fails, the pending marker remains and this boot
+            // stays logged out (the surrounding catch path fails closed).
+            await apiPost('/auth/web/logout', {});
+            if (!clearWebLogoutPending()) {
+              throw new Error('Browser logout was confirmed, but its pending marker could not be cleared.');
+            }
             setIsAuthenticated(false);
             localInvoicesRef.current = [];
             await Promise.all([
@@ -269,6 +271,25 @@ export function WalletProvider({ children }) {
               saveJSON(STORAGE_KEYS.LOAN, null),
               saveJSON(STORAGE_KEYS.LOCAL_INVOICES, []),
             ]);
+          } else {
+            const session = await apiGet('/auth/web/session');
+            if (session?.authenticated && session.user) {
+              setUser(session.user);
+              await saveJSON(STORAGE_KEYS.USER, session.user);
+              setIsAuthenticated(true);
+              await syncWallet();
+            } else {
+              setIsAuthenticated(false);
+              localInvoicesRef.current = [];
+              await Promise.all([
+                saveJSON(STORAGE_KEYS.USER, null),
+                saveJSON(STORAGE_KEYS.BALANCE, STARTING_BALANCE),
+                saveJSON(STORAGE_KEYS.TXNS, []),
+                saveJSON(STORAGE_KEYS.SAVINGS_GOALS, []),
+                saveJSON(STORAGE_KEYS.LOAN, null),
+                saveJSON(STORAGE_KEYS.LOCAL_INVOICES, []),
+              ]);
+            }
           }
         } else {
           setUser(savedUser);
@@ -329,6 +350,15 @@ export function WalletProvider({ children }) {
       });
       const validToken = res?.access_token || res?.token;
       if (res && (isWeb ? res.user : validToken)) {
+        if (isWeb && !clearWebLogoutPending()) {
+          // Do not accept a new session while an old logout marker may survive.
+          try {
+            await apiPost('/auth/web/logout', {});
+          } catch {
+            // The persisted marker keeps the next startup fail-closed.
+          }
+          return { ok: false, error: 'Browser storage is unavailable. Please enable site storage and try again.' };
+        }
         if (!isWeb) await saveToken(validToken);
         setToken(isWeb ? null : validToken);
         setUser(res.user);
@@ -354,6 +384,16 @@ export function WalletProvider({ children }) {
       const res = await apiPost(isWeb ? '/auth/web/login' : '/auth/login', { phone, pin });
       const validToken = res?.access_token || res?.token;
       if (res && (isWeb ? res.user : validToken)) {
+        if (isWeb && !clearWebLogoutPending()) {
+          // Revoke the just-created cookie session rather than leave a login
+          // that the pending logout marker would invalidate on the next reload.
+          try {
+            await apiPost('/auth/web/logout', {});
+          } catch {
+            // The persisted marker keeps the next startup fail-closed.
+          }
+          return { ok: false, error: 'Browser storage is unavailable. Please enable site storage and try again.' };
+        }
         if (!isWeb) await saveToken(validToken);
         setToken(isWeb ? null : validToken);
         setUser(res.user);
@@ -401,10 +441,21 @@ export function WalletProvider({ children }) {
 
   const logout = useCallback(async () => {
     if (Platform.OS === 'web') {
+      // Persist a non-secret logout marker before the request. If the network
+      // fails, a reload must retry revocation instead of restoring this cookie.
+      const markerPersisted = markWebLogoutPending();
       try {
         await apiPost('/auth/web/logout', {});
+        if (!clearWebLogoutPending()) {
+          console.error('Browser session was revoked, but the logout marker could not be cleared; the next startup will retry revocation.');
+        }
       } catch (error) {
-        console.error('Browser session revocation failed:', error.message);
+        console.error(
+          markerPersisted
+            ? 'Browser session revocation failed; session restore is blocked until retry:'
+            : 'Browser session revocation failed and persistent storage is unavailable; startup will fail closed:',
+          error.message,
+        );
       }
     }
     setIsAuthenticated(false);
