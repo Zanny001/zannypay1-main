@@ -174,7 +174,7 @@ export default function TransactionDetailScreen({ route, navigation }) {
         null,
         { type: result.data.status === 'completed' ? 'success' : result.data.status === 'failed' ? 'error' : 'info' },
       );
-    } catch (error) {
+    } catch {
       alert('Status unavailable', 'We could not refresh this provider transaction. Try again shortly.', null, { type: 'error' });
     } finally {
       setStatusLoading(false);
