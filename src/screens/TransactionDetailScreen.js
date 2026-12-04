@@ -18,6 +18,7 @@ import { useAlert } from '../context/AlertContext';
 import { useWallet } from '../context/WalletContext';
 import { normalizeTransactionStatus, TRANSACTION_STATUS_LABELS } from '../utils/transactionStatus';
 import { mergeVtpassReceipt } from '../utils/vtpassReceipt';
+import { maskReceiptIdentifier } from '../utils/receiptPrivacy';
 
 const { width } = Dimensions.get('window');
 
@@ -36,6 +37,8 @@ const STATUS_STEPS = {
 function describeTransactionType(txn) {
   const cat = (txn.category || '').toLowerCase();
   if (cat === 'transfer') return 'Money Transfer';
+  if (cat === 'external_bank_transfer') return 'Bank Transfer';
+  if (cat === 'bill_payment') return 'Bill Payment';
   if (cat === 'airtime') return 'Airtime Top-up';
   if (cat === 'data') return 'Data Bundle';
   if (cat === 'savings') return 'Savings';
@@ -46,14 +49,6 @@ function describeTransactionType(txn) {
   return txn.category || 'Bill Payment';
 }
 
-function maskReceiptIdentifier(value) {
-  const raw = String(value || '').trim();
-  if (!raw) return null;
-  const digits = raw.replace(/\D/g, '');
-  if (digits.length >= 7) return `${'•'.repeat(Math.max(4, digits.length - 4))}${digits.slice(-4)}`;
-  if (raw.length > 4) return `${'•'.repeat(Math.max(4, raw.length - 4))}${raw.slice(-4)}`;
-  return raw;
-}
 
 function formatProviderName(value) {
   const normalized = String(value || '').trim().toLowerCase();
@@ -89,6 +84,7 @@ export default function TransactionDetailScreen({ route, navigation }) {
   // Prisma Decimal fields serialize as strings over JSON — always coerce with Number().
   const amount = Number(displayTxn.amount ?? 0);
   const fee = Number(displayTxn.fee ?? 0);
+  const isDebit = displayTxn.type === 'debit';
 
   const isCredit = displayTxn.type === 'credit';
   const isInvoice = displayTxn.type === 'invoice';
@@ -112,14 +108,16 @@ export default function TransactionDetailScreen({ route, navigation }) {
   const isVtpassTransaction = Boolean(displayTxn.providerRequestId || displayTxn.providerServiceId) ||
     ['airtime', 'data', 'bill_payment'].includes(category);
   const recipientName = displayTxn.recipientName ||
-    (isExternalBankTransfer ? String(displayTxn.title || '').replace(/^Bank transfer to\s*/i, '') : '') ||
-    displayTxn.subtitle || 'N/A';
+    (isExternalBankTransfer ? String(displayTxn.title || '').replace(/^Bank transfer to\s*/i, '').trim() : '') ||
+    'N/A';
   const recipientBank = isExternalBankTransfer
     ? (displayTxn.recipientBank || displayTxn.bank || null)
     : null;
-  const recipientAccountRaw = displayTxn.recipientAccount || displayTxn.accountNumber ||
-    (isExternalBankTransfer ? null : displayTxn.customerIdentifier || displayTxn.customer || displayTxn.subtitle);
+  const recipientAccountRaw = isExternalBankTransfer
+    ? (displayTxn.recipientAccount || displayTxn.accountNumber || null)
+    : (displayTxn.customerIdentifier || displayTxn.customer || null);
   const recipientAccount = maskReceiptIdentifier(recipientAccountRaw);
+  const payerAccount = maskReceiptIdentifier(user?.accountNumber);
   const providerName = formatProviderName(displayTxn.serviceProvider || displayTxn.providerServiceId ||
     (String(displayTxn.title || '').match(/^(MTN|AIRTEL|GLO|9MOBILE)\b/i)?.[1] || null));
   const providerService = displayTxn.product || displayTxn.title || describeTransactionType(displayTxn);
@@ -179,10 +177,13 @@ export default function TransactionDetailScreen({ route, navigation }) {
           ${isVtpassTransaction ? `<div class="row"><span class="label">Service provider</span><span class="value">${escapeHtml(providerName || 'Service provider')}</span></div><div class="row"><span class="label">Product / service</span><span class="value">${escapeHtml(providerService)}</span></div>${recipientAccount ? `<div class="row"><span class="label">Customer / recipient</span><span class="value">${escapeHtml(recipientAccount)}</span></div>` : ''}` : ''}
           <div class="row"><span class="label">Reference</span><span class="value">${escapeHtml(reference)}</span></div>
           ${providerReference ? `<div class="row"><span class="label">Provider reference</span><span class="value">${escapeHtml(providerReference)}</span></div>` : ''}
-          ${isExternalBankTransfer ? `<div class="row"><span class="label">Total debited</span><span class="value">${escapeHtml(formatCurrency(totalDebited))}</span></div>` : ''}
+          ${displayTxn.providerStatus ? `<div class="row"><span class="label">Provider status</span><span class="value">${escapeHtml(displayTxn.providerStatus)}</span></div>` : ''}
+          ${displayTxn.providerRequestId ? `<div class="row"><span class="label">Provider request ID</span><span class="value">${escapeHtml(displayTxn.providerRequestId)}</span></div>` : ''}
+          ${displayTxn.providerLastCheckedAt ? `<div class="row"><span class="label">Last provider check</span><span class="value">${escapeHtml(formatDate(displayTxn.providerLastCheckedAt))}</span></div>` : ''}
+          ${isDebit ? `<div class="row"><span class="label">Total debited</span><span class="value">${escapeHtml(formatCurrency(totalDebited))}</span></div>` : ''}
           ${displayTxn.purchasedCode ? `<div class="row"><span class="label">Purchased code</span><span class="value">${escapeHtml(displayTxn.purchasedCode)}</span></div>` : ''}
           <div class="row"><span class="label">Fee</span><span class="value">${escapeHtml(formatCurrency(fee))}</span></div>
-          <div class="row"><span class="label">Payer</span><span class="value">${escapeHtml(user?.name || '')} · ${escapeHtml(user?.accountNumber || '')}</span></div>
+          <div class="row"><span class="label">Payer</span><span class="value">${escapeHtml(user?.name || '')}${payerAccount ? ` · ZannyPay ${escapeHtml(payerAccount)}` : ''}</span></div>
           <div class="dashed"></div>
           <div class="footer-text">Enjoy seamless, secure transfers with ZannyPay.</div>
         </div>
@@ -368,7 +369,7 @@ export default function TransactionDetailScreen({ route, navigation }) {
                 <Text style={styles.detailLabel}>Payer</Text>
                 <View style={{ alignItems: 'flex-end' }}>
                   <Text style={styles.detailValue}>{user?.name}</Text>
-                  <Text style={styles.subDetail}>ZannyPay | {user?.accountNumber}</Text>
+                  {!!payerAccount && <Text style={styles.subDetail}>ZannyPay | {payerAccount}</Text>}
                 </View>
               </View>
 
@@ -401,7 +402,7 @@ export default function TransactionDetailScreen({ route, navigation }) {
                   <Text selectable style={styles.detailValue}>{displayTxn.providerRequestId}</Text>
                 </View>
               )}
-              {isExternalBankTransfer && (
+              {isDebit && (
                 <View style={styles.detailRow}>
                   <Text style={styles.detailLabel}>Total debited</Text>
                   <Text style={styles.detailValue}>{formatCurrency(totalDebited)}</Text>
