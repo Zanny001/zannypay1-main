@@ -818,15 +818,34 @@ export function WalletProvider({ children }) {
     }
   }, [syncWallet, user?.id]);
 
-  const fetchVtpassBillTransaction = useCallback(async (transactionId) => {
+  const fetchVtpassBillTransaction = useCallback(async (transactionId = null) => {
     try {
-      const res = await apiGet(`/wallet/bill-transactions/${encodeURIComponent(transactionId)}`);
-      // A pending requery may still update providerStatus/last-checked data.
-      // Keep the wallet's transaction list in step with every successful read.
-      await syncWallet();
-      if (res?.status === 'completed' || res?.status === 'failed') {
-        const attempt = vtpassAttemptRef.current || await loadJSON(STORAGE_KEYS.VTPASS_ATTEMPT, null);
-        if (attempt?.transactionId === transactionId) {
+      let res;
+      let attempt = null;
+      if (transactionId) {
+        res = await apiGet(`/wallet/bill-transactions/${encodeURIComponent(transactionId)}`);
+      } else {
+        attempt = vtpassAttemptRef.current || await loadJSON(STORAGE_KEYS.VTPASS_ATTEMPT, null);
+        if (!attempt?.key) {
+          return { ok: false, error: 'There is no recoverable pending purchase on this device.' };
+        }
+        res = await apiGet(
+          `/wallet/bill-transactions/by-key/${encodeURIComponent(attempt.key)}`,
+        );
+        if (!res?.transactionId) {
+          return { ok: false, error: 'The previous purchase has not been recorded yet.' };
+        }
+        attempt = { ...attempt, transactionId: res.transactionId };
+        vtpassAttemptRef.current = attempt;
+        await saveJSON(STORAGE_KEYS.VTPASS_ATTEMPT, attempt);
+      }
+
+      // Provider status is authoritative even if a subsequent wallet refresh
+      // is temporarily unavailable.
+      await syncWallet().catch(() => {});
+      if (['completed', 'failed', 'reversed', 'refunded'].includes(res?.status)) {
+        attempt = vtpassAttemptRef.current || await loadJSON(STORAGE_KEYS.VTPASS_ATTEMPT, null);
+        if (attempt?.transactionId === res.transactionId) {
           vtpassAttemptRef.current = null;
           await saveJSON(STORAGE_KEYS.VTPASS_ATTEMPT, null);
         }
