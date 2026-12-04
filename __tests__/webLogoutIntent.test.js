@@ -156,4 +156,23 @@ describe('web logout intent persistence', () => {
     expect(hasPendingWebLogout()).toBe(true);
     expect(clearWebLogoutPending()).toBe(false);
   });
+
+  it('does not report a clear when the cookie marker cannot be removed', () => {
+    markWebLogoutPending();
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis.document, 'cookie');
+    Object.defineProperty(globalThis.document, 'cookie', {
+      configurable: true,
+      get: descriptor.get,
+      set(value) {
+        const text = String(value);
+        if (text.startsWith('zannypay_logout_pending=') && /Max-Age=0/i.test(text)) {
+          return;
+        }
+        descriptor.set.call(this, value);
+      },
+    });
+
+    expect(clearWebLogoutPending()).toBe(false);
+    expect(globalThis.document.cookie).toContain('zannypay_logout_pending=1');
+  });
 });
