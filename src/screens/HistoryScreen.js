@@ -33,6 +33,17 @@ export default function HistoryScreen({ navigation }) {
   const totals = useMemo(() => summarizeTransactionFlow(filtered), [filtered]);
   const hasActiveFilters = Boolean(searchQuery.trim()) || dateRange !== 'all' || flowFilter !== 'all' || categoryFilter !== 'All Categories';
 
+  // History lives inside the bottom-tab navigator. Route receipt opens
+  // directly through the parent stack instead of relying on action bubbling.
+  const openReceipt = (txn) => {
+    const parentNavigation = navigation.getParent();
+    const parentRoutes = parentNavigation?.getState?.().routeNames || [];
+    const receiptNavigation = parentRoutes.includes('TransactionDetail')
+      ? parentNavigation
+      : navigation;
+    receiptNavigation.navigate('TransactionDetail', { txn });
+  };
+
   const onRefresh = async () => {
     setRefreshing(true);
     try {
@@ -138,7 +149,7 @@ export default function HistoryScreen({ navigation }) {
         sections={sections}
         keyExtractor={(item) => String(item.id || item.reference || item.createdAt || item.date)}
         contentContainerStyle={[styles.listContent, { flexGrow: 1 }]}
-        renderItem={({ item }) => <TransactionRow txn={item} />}
+        renderItem={({ item }) => <TransactionRow txn={item} onPress={() => openReceipt(item)} />}
         renderSectionHeader={({ section: { title } }) => (
           <Text style={[styles.sectionHeader, { color: theme.textMuted, backgroundColor: theme.background }]}>{title}</Text>
         )}
@@ -206,11 +217,11 @@ const styles = StyleSheet.create({
   backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'center', borderRadius: 20 },
   title: { fontSize: 20, fontWeight: '800' },
   summaryCards: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 20, marginBottom: 14, gap: 8 },
-  summaryCard: { flexGrow: 1, flexBasis: 0, minWidth: 94, borderWidth: 1, borderRadius: 15, padding: 11 },
+  summaryCard: { flexGrow: 1, flexBasis: '30%', minWidth: 0, borderWidth: 1, borderRadius: 15, padding: 11 },
   summaryTop: { flexDirection: 'row', alignItems: 'center', gap: 7, marginBottom: 9 },
   summaryIcon: { width: 27, height: 27, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   summaryLabel: { flexShrink: 1, fontSize: 10, fontWeight: '700' },
-  summaryValue: { fontSize: 13, fontWeight: '800', letterSpacing: -0.2 },
+  summaryValue: { flexShrink: 1, fontSize: 13, fontWeight: '800', letterSpacing: -0.2 },
   searchContainer: { minHeight: 48, marginHorizontal: 20, marginBottom: 12, paddingHorizontal: 14, borderWidth: 1, borderRadius: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
   searchInput: { flex: 1, minWidth: 0, fontSize: 13, paddingVertical: 10 },
   rangeContainer: { paddingHorizontal: 20, paddingBottom: 14, gap: 8 },
