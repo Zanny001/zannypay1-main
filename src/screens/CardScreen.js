@@ -516,19 +516,19 @@ export default function CardScreen({ navigation }) {
               <View style={[styles.section, { backgroundColor: theme.surface }]}>
                 <Text style={[styles.sectionTitle, { color: theme.text }]}>Card Services</Text>
                 <View style={styles.servicesGrid}>
-                  <PressableScale style={styles.serviceItem} onPress={() => navigation.navigate('Statement')}>
+                  <PressableScale style={[styles.serviceItem, { borderColor: theme.border, backgroundColor: theme.surfaceAlt }]} onPress={() => navigation.navigate('Statement')}>
                     <Ionicons name="document-text-outline" size={20} color={theme.primary} />
                     <Text style={[styles.serviceLabel, { color: theme.text }]}>Statement</Text>
                   </PressableScale>
-                  <PressableScale style={styles.serviceItem} onPress={() => navigation.navigate('Disputes')}>
+                  <PressableScale style={[styles.serviceItem, { borderColor: theme.border, backgroundColor: theme.surfaceAlt }]} onPress={() => navigation.navigate('Disputes')}>
                     <Ionicons name="alert-circle-outline" size={20} color={theme.primary} />
                     <Text style={[styles.serviceLabel, { color: theme.text }]}>Dispute a Charge</Text>
                   </PressableScale>
-                  <PressableScale style={styles.serviceItem} onPress={openLimitsModal}>
+                  <PressableScale style={[styles.serviceItem, { borderColor: theme.border, backgroundColor: theme.surfaceAlt }]} onPress={openLimitsModal}>
                     <Ionicons name="options-outline" size={20} color={theme.primary} />
                     <Text style={[styles.serviceLabel, { color: theme.text }]}>Manage Limits</Text>
                   </PressableScale>
-                  <PressableScale style={styles.serviceItem} onPress={handleRemoveCard}>
+                  <PressableScale style={[styles.serviceItem, { borderColor: theme.border, backgroundColor: theme.surfaceAlt }]} onPress={handleRemoveCard}>
                     <Ionicons name="trash-outline" size={20} color={theme.danger} />
                     <Text style={[styles.serviceLabel, { color: theme.danger }]}>Remove Card</Text>
                   </PressableScale>
