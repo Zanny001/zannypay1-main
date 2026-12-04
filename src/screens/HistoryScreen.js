@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { View, Text, StyleSheet, SafeAreaView, SectionList, TouchableOpacity, RefreshControl, Modal, ScrollView } from 'react-native';
+import { View, Text, TextInput, StyleSheet, SafeAreaView, SectionList, TouchableOpacity, RefreshControl, Modal, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { useWallet } from '../context/WalletContext';
@@ -30,32 +30,60 @@ export default function HistoryScreen({ navigation }) {
   const [categoryFilter, setCategoryFilter] = useState('All Categories');
   const [categoryModalVisible, setCategoryModalVisible] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [dateRange, setDateRange] = useState('all');
 
   const filtered = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    const cutoff = dateRange === 'all'
+      ? null
+      : Date.now() - ({ '7d': 7, '30d': 30, '90d': 90 }[dateRange] || 0) * 24 * 60 * 60 * 1000;
+
     return (transactions || []).filter((txn) => {
       if (flowFilter !== 'all' && txn.type !== flowFilter) return false;
-      return matchesCategory(txn, categoryFilter);
+      if (!matchesCategory(txn, categoryFilter)) return false;
+      if (cutoff !== null) {
+        const timestamp = new Date(txn.createdAt || txn.date || '').getTime();
+        if (!Number.isFinite(timestamp) || timestamp < cutoff) return false;
+      }
+      if (!query) return true;
+      const searchable = [
+        txn.title, txn.subtitle, txn.category, txn.reference, txn.id,
+        txn.recipientName, txn.recipientBank, txn.recipientAccount,
+        txn.providerServiceId, txn.providerRequestId, txn.providerTransactionId,
+      ].filter(Boolean).join(' ').toLowerCase();
+      return searchable.includes(query);
     });
-  }, [transactions, flowFilter, categoryFilter]);
+  }, [transactions, flowFilter, categoryFilter, searchQuery, dateRange]);
 
   // Group by "Month Year" for a SectionList, newest month first.
   const sections = useMemo(() => {
-    const groups = {};
-    filtered.forEach((txn) => {
-      const date = new Date(txn.createdAt || txn.date || Date.now());
-      const key = date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-      if (!groups[key]) groups[key] = [];
-      groups[key].push(txn);
+    const groups = new Map();
+    const sorted = [...filtered].sort((a, b) => {
+      const aTime = new Date(a.createdAt || a.date || 0).getTime();
+      const bTime = new Date(b.createdAt || b.date || 0).getTime();
+      return (Number.isFinite(bTime) ? bTime : 0) - (Number.isFinite(aTime) ? aTime : 0);
     });
-    return Object.keys(groups).map((title) => ({ title, data: groups[title] }));
+    sorted.forEach((txn) => {
+      const timestamp = new Date(txn.createdAt || txn.date || '').getTime();
+      const key = Number.isFinite(timestamp) && timestamp > 0
+        ? new Date(timestamp).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+        : 'Date unavailable';
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(txn);
+    });
+    return Array.from(groups, ([title, data]) => ({ title, data }));
   }, [filtered]);
 
   const totals = useMemo(() => summarizeTransactionFlow(filtered), [filtered]);
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await syncWallet();
-    setRefreshing(false);
+    try {
+      await syncWallet();
+    } finally {
+      setRefreshing(false);
+    }
   };
 
   return (
@@ -80,6 +108,37 @@ export default function HistoryScreen({ navigation }) {
         </Text>
       </View>
 
+      <View style={[styles.searchContainer, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <Ionicons name="search-outline" size={18} color={theme.textMuted} />
+        <TextInput
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          placeholder="Search name, bank, reference or service"
+          placeholderTextColor={theme.textMuted}
+          returnKeyType="search"
+          autoCapitalize="none"
+          style={[styles.searchInput, { color: theme.text }]}
+          accessibilityLabel="Search transactions"
+        />
+        {!!searchQuery && (
+          <TouchableOpacity onPress={() => setSearchQuery('')} accessibilityRole="button" accessibilityLabel="Clear search">
+            <Ionicons name="close-circle" size={18} color={theme.textMuted} />
+          </TouchableOpacity>
+        )}
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rangeContainer}>
+        {[['all', 'All time'], ['7d', '7 days'], ['30d', '30 days'], ['90d', '90 days']].map(([value, label]) => (
+          <TouchableOpacity
+            key={value}
+            onPress={() => setDateRange(value)}
+            style={[styles.rangePill, { backgroundColor: dateRange === value ? theme.primary : theme.surface, borderColor: dateRange === value ? theme.primary : theme.border }]}
+            accessibilityRole="button"
+            accessibilityState={{ selected: dateRange === value }}
+          >
+            <Text style={[styles.rangeText, { color: dateRange === value ? '#FFFFFF' : theme.textMuted }]}>{label}</Text>
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
       <View style={styles.filterContainer}>
         {['all', 'credit', 'debit'].map((f) => (
           <TouchableOpacity
@@ -103,8 +162,8 @@ export default function HistoryScreen({ navigation }) {
 
       <SectionList
         sections={sections}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.listContent}
+        keyExtractor={(item) => String(item.id || item.reference || item.createdAt || item.date)}
+        contentContainerStyle={[styles.listContent, { flexGrow: 1 }]}
         renderItem={({ item }) => <TransactionRow txn={item} />}
         renderSectionHeader={({ section: { title } }) => (
           <Text style={[styles.sectionHeader, { color: theme.textMuted, backgroundColor: theme.background }]}>{title}</Text>
@@ -161,6 +220,11 @@ const styles = StyleSheet.create({
   flowMetrics: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 20, marginBottom: 14, rowGap: 6 },
   metricsLabel: { fontSize: 12 },
   metricsValue: { fontWeight: '700' },
+  searchContainer: { minHeight: 48, marginHorizontal: 20, marginBottom: 12, paddingHorizontal: 14, borderWidth: 1, borderRadius: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  searchInput: { flex: 1, minWidth: 0, fontSize: 13, paddingVertical: 10 },
+  rangeContainer: { paddingHorizontal: 20, paddingBottom: 14, gap: 8 },
+  rangePill: { borderWidth: 1, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8 },
+  rangeText: { fontSize: 11, fontWeight: '700' },
   filterContainer: { flexDirection: 'row', paddingHorizontal: 20, marginBottom: 16, gap: 10 },
   filterPill: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: 24, flexDirection: 'row', alignItems: 'center' },
   categoryPill: { flex: 1 },
