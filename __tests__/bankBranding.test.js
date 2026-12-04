@@ -4,6 +4,7 @@ import {
 } from '../src/utils/bankBranding';
 
 const accessLogo = 'https://cdn.jsdelivr.net/gh/Nigerian-Bank-Logos/ng-bank-logos@c843d5f6b3ca87d94d17807baf1b92e9398a61a5/logos/ngn/png/commercial-banks/Access%20Bank%20Nigeria.png';
+const sourceAccessLogo = 'https://cdn.jsdelivr.net/gh/Nigerian-Bank-Logos/ng-bank-logos@main/logos/ngn/png/commercial-banks/Access%20Bank%20Nigeria.png';
 
 describe('Nigerian bank logo resolution', () => {
   const index = {
@@ -13,7 +14,7 @@ describe('Nigerian bank logo resolution', () => {
         aliases: ['Access Bank'],
         bankCode: '000014',
         scCode: '044',
-        logos: { png: accessLogo },
+        logos: { png: sourceAccessLogo },
       },
       {
         name: 'Unknown MFB',
