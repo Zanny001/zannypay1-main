@@ -69,6 +69,14 @@ function CardFace({ card, revealed, holderName }) {
         <Text style={styles.networkWordmark}>{meta.label}</Text>
       </View>
 
+      <View style={styles.cardChipRow}>
+        <View style={styles.cardChip}>
+          <View style={styles.cardChipVertical} />
+          <View style={styles.cardChipHorizontal} />
+        </View>
+        <Ionicons name="wifi-outline" size={19} color="rgba(255,255,255,0.78)" style={styles.contactlessIcon} />
+      </View>
+
       <Text style={styles.cardNumber} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78}>{panDisplay}</Text>
 
       <View style={styles.cardBottom}>
@@ -621,7 +629,12 @@ const styles = StyleSheet.create({
   defaultPill: { backgroundColor: 'rgba(255,255,255,0.18)', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, marginTop: 6, alignSelf: 'flex-start' },
   defaultPillText: { color: '#fff', fontSize: 9, fontWeight: '800', letterSpacing: 1 },
   networkWordmark: { color: '#fff', fontSize: 18, fontWeight: '800', fontStyle: 'italic' },
-  cardNumber: { color: '#fff', fontSize: 18, fontWeight: '700', letterSpacing: 1.8, maxWidth: '100%' },
+  cardChipRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8, marginBottom: 11 },
+  cardChip: { width: 38, height: 28, borderRadius: 6, borderWidth: 1, borderColor: 'rgba(255,255,255,0.45)', backgroundColor: '#D8C79F', overflow: 'hidden', justifyContent: 'center' },
+  cardChipVertical: { position: 'absolute', top: 0, bottom: 0, left: 12, right: 12, borderLeftWidth: 1, borderRightWidth: 1, borderColor: '#8E7D58' },
+  cardChipHorizontal: { height: 8, borderTopWidth: 1, borderBottomWidth: 1, borderColor: '#8E7D58' },
+  contactlessIcon: { transform: [{ rotate: '90deg' }] },
+    cardNumber: { color: '#fff', fontSize: 18, fontWeight: '700', letterSpacing: 1.8, maxWidth: '100%' },
   cardBottom: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
   cardLabel: { color: 'rgba(255,255,255,0.5)', fontSize: 9, fontWeight: '600', letterSpacing: 1, marginBottom: 2 },
   cardValue: { color: '#fff', fontSize: 12, fontWeight: '700', maxWidth: 190, flexShrink: 1 },
