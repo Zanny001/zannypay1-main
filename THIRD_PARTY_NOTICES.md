@@ -5,7 +5,7 @@
 ZannyPay uses the Nigerian Bank Logos catalog to resolve Nigerian recipient-bank marks for transaction receipts.
 
 - Project: https://github.com/Nigerian-Bank-Logos/ng-bank-logos
-- CDN catalog: https://cdn.jsdelivr.net/gh/Nigerian-Bank-Logos/ng-bank-logos@main/dist/banks_NGN.json
+- CDN catalog: https://cdn.jsdelivr.net/gh/Nigerian-Bank-Logos/ng-bank-logos@c843d5f6b3ca87d94d17807baf1b92e9398a61a5/dist/banks_NGN.json
 - License: MIT
 - Copyright: Copyright (c) 2026 Nigerian Bank Logos contributors
 
