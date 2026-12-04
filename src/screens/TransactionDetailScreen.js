@@ -8,6 +8,7 @@ import {
   ScrollView,
   Dimensions,
   Image,
+  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import ViewShot from 'react-native-view-shot';
@@ -26,6 +27,7 @@ import { useTheme } from '../context/ThemeContext';
 import { isTrustedBankLogoUrl, resolveNigerianBankLogo } from '../utils/bankBranding';
 
 const BRAND_LOGO = require('../../assets/icon.png');
+const ReceiptCapture = Platform.OS === 'web' ? View : ViewShot;
 
 const { width } = Dimensions.get('window');
 
@@ -75,7 +77,7 @@ export default function TransactionDetailScreen({ route, navigation }) {
   const { theme, scheme } = useTheme();
   const { user, createDispute, fetchVtpassBillTransaction } = useWallet();
   const brandLogoUri = Image.resolveAssetSource(BRAND_LOGO)?.uri || null;
-  const { txn } = route.params;
+  const txn = route?.params?.txn && typeof route.params.txn === 'object' ? route.params.txn : {};
   const [displayTxn, setDisplayTxn] = useState(txn);
   const receiptRef = useRef(null);
   const [sharing, setSharing] = useState(false);
@@ -267,6 +269,10 @@ export default function TransactionDetailScreen({ route, navigation }) {
   const handleShareImage = async () => {
     try {
       setSharing(true);
+      if (Platform.OS === 'web') {
+        alert('Image sharing unavailable', 'Use Save as PDF or open this receipt in the ZannyPay mobile app to share it as an image.', null, { type: 'info' });
+        return;
+      }
       const isAvailable = await Sharing.isAvailableAsync();
       if (!isAvailable) {
         alert('Sharing Unavailable', 'Sharing is not available on this device.', null, { type: 'error' });
@@ -347,7 +353,7 @@ export default function TransactionDetailScreen({ route, navigation }) {
 
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <View style={styles.receiptWrapper}>
-          <ViewShot ref={receiptRef} options={{ format: 'png', quality: 1 }} style={[styles.receiptCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <ReceiptCapture ref={Platform.OS === 'web' ? undefined : receiptRef} {...(Platform.OS === 'web' ? {} : { options: { format: 'png', quality: 1 } })} style={[styles.receiptCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <View style={styles.logoRow}>
               <Image source={BRAND_LOGO} style={styles.brandLogo} resizeMode="contain" accessibilityLabel="ZannyPay logo" />
               <Text style={[styles.logoName, { color: theme.text }]}>ZannyPay</Text>
@@ -508,7 +514,7 @@ export default function TransactionDetailScreen({ route, navigation }) {
             </View>
 
             <Text style={[styles.receiptFooterText, { color: theme.textMuted }]}>Enjoy seamless, secure transfers with ZannyPay.</Text>
-          </ViewShot>
+          </ReceiptCapture>
 
           {renderSerratedEdge(true, theme.background)}
           {renderSerratedEdge(false, theme.background)}
