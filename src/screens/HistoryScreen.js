@@ -71,7 +71,7 @@ export default function HistoryScreen({ navigation }) {
             </View>
             <Text style={[styles.summaryLabel, { color: theme.textMuted }]}>Money in</Text>
           </View>
-          <Text style={[styles.summaryValue, { color: theme.text }]}>{formatCurrency(totals.in)}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.62} style={[styles.summaryValue, { color: theme.text }]}>{formatCurrency(totals.in)}</Text>
         </View>
         <View style={[styles.summaryCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <View style={styles.summaryTop}>
@@ -80,16 +80,16 @@ export default function HistoryScreen({ navigation }) {
             </View>
             <Text style={[styles.summaryLabel, { color: theme.textMuted }]}>Money out</Text>
           </View>
-          <Text style={[styles.summaryValue, { color: theme.text }]}>{formatCurrency(totals.out)}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.62} style={[styles.summaryValue, { color: theme.text }]}>{formatCurrency(totals.out)}</Text>
         </View>
         <View style={[styles.summaryCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <View style={styles.summaryTop}>
             <View style={[styles.summaryIcon, { backgroundColor: theme.surfaceAlt }]}>
               <Ionicons name="time-outline" size={17} color={theme.warning} />
             </View>
-            <Text style={[styles.summaryLabel, { color: theme.textMuted }]}>Pending · {totals.pendingCount}</Text>
+            <Text numberOfLines={1} style={[styles.summaryLabel, { color: theme.textMuted }]}>Pending · {totals.pendingCount}</Text>
           </View>
-          <Text style={[styles.summaryValue, { color: theme.text }]}>{formatCurrency(totals.pending)}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.62} style={[styles.summaryValue, { color: theme.text }]}>{formatCurrency(totals.pending)}</Text>
         </View>
       </View>
 
@@ -111,7 +111,7 @@ export default function HistoryScreen({ navigation }) {
           </TouchableOpacity>
         )}
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rangeContainer}>
+      <ScrollView horizontal style={styles.rangeScroll} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rangeContainer}>
         {[['all', 'All time'], ['7d', '7 days'], ['30d', '30 days'], ['90d', '90 days']].map(([value, label]) => (
           <TouchableOpacity
             key={value}
@@ -216,20 +216,21 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, marginBottom: 10 },
   backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'center', borderRadius: 20 },
   title: { fontSize: 20, fontWeight: '800' },
-  summaryCards: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 20, marginBottom: 14, gap: 8 },
-  summaryCard: { flexGrow: 1, flexBasis: '30%', minWidth: 0, borderWidth: 1, borderRadius: 15, padding: 11 },
+  summaryCards: { flexDirection: 'row', flexWrap: 'nowrap', paddingHorizontal: 20, marginBottom: 14, gap: 8 },
+  summaryCard: { flex: 1, minWidth: 0, borderWidth: 1, borderRadius: 15, padding: 9 },
   summaryTop: { flexDirection: 'row', alignItems: 'center', gap: 7, marginBottom: 9 },
   summaryIcon: { width: 27, height: 27, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   summaryLabel: { flexShrink: 1, fontSize: 10, fontWeight: '700' },
   summaryValue: { flexShrink: 1, fontSize: 13, fontWeight: '800', letterSpacing: -0.2 },
   searchContainer: { minHeight: 48, marginHorizontal: 20, marginBottom: 12, paddingHorizontal: 14, borderWidth: 1, borderRadius: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
   searchInput: { flex: 1, minWidth: 0, fontSize: 13, paddingVertical: 10 },
-  rangeContainer: { paddingHorizontal: 20, paddingBottom: 14, gap: 8 },
+  rangeScroll: { height: 48, flexGrow: 0, flexShrink: 0, marginBottom: 8 },
+  rangeContainer: { paddingHorizontal: 20, alignItems: 'center', gap: 8 },
   rangePill: { borderWidth: 1, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8 },
   rangeText: { fontSize: 11, fontWeight: '700' },
-  filterContainer: { flexDirection: 'row', paddingHorizontal: 20, marginBottom: 16, gap: 10 },
-  filterPill: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: 24, flexDirection: 'row', alignItems: 'center' },
-  categoryPill: { flex: 1 },
+  filterContainer: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', paddingHorizontal: 20, marginBottom: 16, gap: 8 },
+  filterPill: { minHeight: 42, flexShrink: 1, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 24, flexDirection: 'row', alignItems: 'center' },
+  categoryPill: { flex: 1, minWidth: 112 },
   filterText: { fontSize: 13, fontWeight: '700' },
   listContent: { paddingHorizontal: 20, paddingBottom: 40, flexGrow: 1 },
   sectionHeader: { fontSize: 12, fontWeight: '700', textTransform: 'uppercase', paddingVertical: 10, letterSpacing: 0.5 },
