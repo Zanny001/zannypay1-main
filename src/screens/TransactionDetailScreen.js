@@ -32,6 +32,23 @@ const { width } = Dimensions.get('window');
 
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>\"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', "'": '&#39;' }[char]));
 
+async function fetchImageAsDataUri(uri) {
+  if (!uri) return null;
+  try {
+    const response = await fetch(uri);
+    if (!response.ok) return null;
+    const blob = await response.blob();
+    return await new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : null);
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(blob);
+    });
+  } catch {
+    return null;
+  }
+}
+
 // Human-readable transaction type derived from the real category/type the
 // backend recorded — no fabricated fields, only what actually happened.
 function describeTransactionType(txn) {
@@ -205,7 +222,7 @@ export default function TransactionDetailScreen({ route, navigation }) {
     }
   };
 
-  const buildReceiptHtml = (pdfBankLogoUri = bankLogoUri) => {
+  const buildReceiptHtml = ({ pdfBankLogoUri = bankLogoUri, brandLogoDataUri = null, bankLogoDataUri = null } = {}) => {
     const receiptPalette = scheme === 'light'
       ? { page: '#F4F8FC', card: '#FFFFFF', text: '#10243A', muted: '#71869B', border: '#DCE7F1', accent: '#087FA8', soft: '#EAF2FA' }
       : { page: '#061426', card: '#0B1D33', text: '#F4F9FF', muted: '#9AAEC4', border: '#1B3B57', accent: '#20C9F3', soft: '#102943' };
@@ -238,13 +255,13 @@ export default function TransactionDetailScreen({ route, navigation }) {
       </head>
       <body>
         <div class="card">
-          <div class="logo-row"><img class="brand-logo" src="${BRAND_LOGO_PRINT_URI}" alt="ZannyPay" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex'" /><span class="brand-mark" style="display:none">Z</span><div class="logo-name">ZannyPay</div></div>
+          <div class="logo-row"><img class="brand-logo" src="${escapeHtml(brandLogoDataUri || BRAND_LOGO_PRINT_URI)}" alt="ZannyPay" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex'" /><span class="brand-mark" style="display:none">Z</span><div class="logo-name">ZannyPay</div></div>
           <div class="amount">${formatCurrency(amount)}</div>
           <div class="status">${escapeHtml(statusLabel)} Transaction</div>
           <div class="date">${escapeHtml(formatDate(transactionTimestamp))}</div>
           <div class="dashed"></div>
           <div class="row"><span class="label">Transaction Type</span><span class="value">${escapeHtml(transactionType)}</span></div>
-          ${isExternalBankTransfer ? `<div class="row"><span class="label">Beneficiary</span><span class="value">${escapeHtml(recipientName)}</span></div><div class="row"><span class="label">Bank</span><span class="bank-identity">${pdfBankLogoUri ? `<img class="bank-logo" src="${escapeHtml(pdfBankLogoUri)}" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex'"/><span class="bank-mark" style="display:none">${escapeHtml(bankMonogram)}</span>` : `<span class="bank-mark">${escapeHtml(bankMonogram)}</span>`}${escapeHtml(recipientBank || 'Bank transfer')}</span></div>${recipientAccount ? `<div class="row"><span class="label">Account number</span><span class="value">${escapeHtml(recipientAccount)}</span></div>` : ''}` : ''}
+          ${isExternalBankTransfer ? `<div class="row"><span class="label">Beneficiary</span><span class="value">${escapeHtml(recipientName)}</span></div><div class="row"><span class="label">Bank</span><span class="bank-identity">${pdfBankLogoUri ? `<img class="bank-logo" src="${escapeHtml(bankLogoDataUri || pdfBankLogoUri)}" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex'"/><span class="bank-mark" style="display:none">${escapeHtml(bankMonogram)}</span>` : `<span class="bank-mark">${escapeHtml(bankMonogram)}</span>`}${escapeHtml(recipientBank || 'Bank transfer')}</span></div>${recipientAccount ? `<div class="row"><span class="label">Account number</span><span class="value">${escapeHtml(recipientAccount)}</span></div>` : ''}` : ''}
           ${isVtpassTransaction ? `<div class="row"><span class="label">Service provider</span><span class="value">${escapeHtml(providerName || 'Service provider')}</span></div><div class="row"><span class="label">Product / service</span><span class="value">${escapeHtml(providerService)}</span></div>${recipientAccount ? `<div class="row"><span class="label">Customer / recipient</span><span class="value">${escapeHtml(recipientAccount)}</span></div>` : ''}` : ''}
           <div class="row"><span class="label">Reference</span><span class="value">${escapeHtml(reference)}</span></div>
           ${providerReference ? `<div class="row"><span class="label">Provider reference</span><span class="value">${escapeHtml(providerReference)}</span></div>` : ''}
@@ -285,8 +302,14 @@ export default function TransactionDetailScreen({ route, navigation }) {
     try {
       setSaving(true);
       const pdfBankLogoUri = bankLogoUri || (isExternalBankTransfer ? await resolveNigerianBankLogo(recipientBank, bankCode) : null);
-      await Promise.all([BRAND_LOGO_PRINT_URI, pdfBankLogoUri].filter(Boolean).map((uri) => Image.prefetch(uri).catch(() => false)));
-      const { uri } = await Print.printToFileAsync({ html: buildReceiptHtml(pdfBankLogoUri), base64: false });
+      const [brandLogoDataUri, bankLogoDataUri] = await Promise.all([
+        fetchImageAsDataUri(BRAND_LOGO_PRINT_URI),
+        fetchImageAsDataUri(pdfBankLogoUri),
+      ]);
+      const { uri } = await Print.printToFileAsync({
+        html: buildReceiptHtml({ pdfBankLogoUri, brandLogoDataUri, bankLogoDataUri }),
+        base64: false,
+      });
       const isAvailable = await Sharing.isAvailableAsync();
       if (isAvailable) {
         await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: 'Save Receipt', UTI: 'com.adobe.pdf' });
