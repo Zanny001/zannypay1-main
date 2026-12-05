@@ -1,12 +1,13 @@
 import React, { useEffect } from 'react';
 import { NavigationContainer, DefaultTheme, DarkTheme, createNavigationContainerRef } from '@react-navigation/native';
 import * as Notifications from 'expo-notifications';
-import { Platform } from 'react-native';
+import { Platform, View } from 'react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useWallet } from '../context/WalletContext';
 import { useTheme } from '../context/ThemeContext';
 import AnimatedTabBar from '../components/AnimatedTabBar';
+import AnnouncementBanner from '../components/AnnouncementBanner';
 
 import SplashScreen from '../screens/SplashScreen';
 import OnboardingScreen from '../screens/OnboardingScreen';
@@ -107,7 +108,9 @@ function MainTabs() {
 function MainStack() {
   const { theme } = useTheme();
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
+    <View style={{ flex: 1 }}>
+      <AnnouncementBanner />
+      <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="Main" component={MainTabs} />
 
       {/* Money movement */}
@@ -151,7 +154,8 @@ function MainStack() {
         options={{ presentation: 'card', headerShown: true, title: 'Help & Support', headerTintColor: theme.text, headerStyle: { backgroundColor: theme.background } }}
       />
       <Stack.Screen name="SupportChat" component={SupportChatScreen} options={{ presentation: 'card', animation: 'slide_from_right' }} />
-    </Stack.Navigator>
+      </Stack.Navigator>
+    </View>
   );
 }
 
