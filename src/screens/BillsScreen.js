@@ -464,7 +464,7 @@ export default function BillsScreen({ navigation, route }) {
             {gateLoading ? <View style={styles.loading}><ActivityIndicator color={theme.primary} /><Text style={{ color: theme.textMuted }}>Checking payment availability…</Text></View> : purchaseEnabled ? (
               <TouchableOpacity onPress={beginPurchase} disabled={!canContinue || purchaseLoading} style={[styles.primaryButton, { backgroundColor: theme.primary, opacity: !canContinue || purchaseLoading ? 0.45 : 1 }]}><Text style={styles.primaryButtonText}>Continue · {money(selectedAmount)}</Text></TouchableOpacity>
             ) : (
-              <View style={[styles.securityNote, { backgroundColor: theme.surfaceAlt }]}><Ionicons name="lock-closed-outline" size={17} color={theme.textMuted} /><Text style={[styles.securityText, { color: theme.textMuted }]}>Sandbox purchases are paused until fulfilment and reconciliation checks are verified.</Text></View>
+              <View style={[styles.securityNote, { backgroundColor: theme.surfaceAlt }]}><Ionicons name="lock-closed-outline" size={17} color={theme.textMuted} /><Text style={[styles.securityText, { color: theme.textMuted }]}>Sandbox purchases are paused until the backend purchase and reconciliation checks are verified. No charge will be made while purchases are paused.</Text></View>
             )}
           </>
         )}

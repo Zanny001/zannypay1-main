@@ -344,8 +344,14 @@ export default function TransferScreen({ navigation, route }) {
 
     if (!res.ok) {
       if (res.terminal) setPendingTransfer(null);
+      const payoutEligibilityBlocked =
+        /Paystack business account is on the Starter plan/i.test(res.error || '');
       alert(
-        res.uncertain ? 'Transfer Status Unconfirmed' : 'Transfer Failed',
+        res.uncertain
+          ? 'Transfer Status Unconfirmed'
+          : payoutEligibilityBlocked
+            ? 'Bank payouts unavailable'
+            : 'Transfer Failed',
         res.error || 'The transfer could not be confirmed.',
       );
       return;
