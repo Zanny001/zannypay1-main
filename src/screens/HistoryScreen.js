@@ -33,6 +33,14 @@ export default function HistoryScreen({ navigation }) {
   const totals = useMemo(() => summarizeTransactionFlow(filtered), [filtered]);
   const hasActiveFilters = Boolean(searchQuery.trim()) || dateRange !== 'all' || flowFilter !== 'all' || categoryFilter !== 'All Categories';
 
+  // History is nested in tabs; open receipts through the parent stack.
+  const openReceipt = (txn) => {
+    const parentNavigation = navigation.getParent();
+    const parentRoutes = parentNavigation?.getState?.().routeNames || [];
+    const target = parentRoutes.includes('TransactionDetail') ? parentNavigation : navigation;
+    target.navigate('TransactionDetail', { txn });
+  };
+
   const onRefresh = async () => {
     setRefreshing(true);
     try {
@@ -140,7 +148,7 @@ export default function HistoryScreen({ navigation }) {
         sections={sections}
         keyExtractor={(item) => String(item.id || item.reference || item.createdAt || item.date)}
         contentContainerStyle={[styles.listContent, { flexGrow: 1 }]}
-        renderItem={({ item }) => <TransactionRow txn={item} />}
+        renderItem={({ item }) => <TransactionRow txn={item} onPress={() => openReceipt(item)} />
         renderSectionHeader={({ section: { title } }) => (
           <Text style={[styles.sectionHeader, { color: theme.textMuted, backgroundColor: theme.background }]}>{title}</Text>
         )}
