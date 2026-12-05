@@ -41,6 +41,7 @@ export default function AirtimeScreen({ navigation, route }) {
   const [statusLoading, setStatusLoading] = useState(false);
   const [purchaseResult, setPurchaseResult] = useState(null);
   const [purchaseEnabled, setPurchaseEnabled] = useState(false);
+  const [purchaseEnvironment, setPurchaseEnvironment] = useState('sandbox');
   const [purchaseGateLoading, setPurchaseGateLoading] = useState(true);
 
   useEffect(() => {
@@ -48,6 +49,7 @@ export default function AirtimeScreen({ navigation, route }) {
     fetchVtpassBillStatus().then((result) => {
       if (!alive) return;
       setPurchaseEnabled(result.ok && result.enabled === true);
+      setPurchaseEnvironment(result.environment || 'sandbox');
       setPurchaseGateLoading(false);
     });
     return () => { alive = false; };
@@ -312,7 +314,7 @@ export default function AirtimeScreen({ navigation, route }) {
         <View style={[styles.notice, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <Ionicons name="shield-checkmark-outline" size={21} color={theme.primary} />
           <View style={{ flex: 1 }}>
-            <Text style={[styles.noticeTitle, { color: theme.text }]}>Live VTpass catalogue · sandbox only</Text>
+            <Text style={[styles.noticeTitle, { color: theme.text }]}>VTpass catalogue · {purchaseEnvironment} mode</Text>
             <Text style={[styles.noticeText, { color: theme.textMuted }]}>
               {purchaseEnabled ? 'Provider catalogue and wallet purchase availability are confirmed by ZannyPay. Pending purchases stay protected until the provider confirms the final outcome.' : 'Plans and airtime limits are loaded from the authenticated backend. Wallet purchases remain paused while sandbox fulfilment and reconciliation checks are completed.'}
             </Text>
