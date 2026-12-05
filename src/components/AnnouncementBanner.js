@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   ActivityIndicator,
   AppState,
@@ -37,7 +38,12 @@ export default function AnnouncementBanner() {
       const items = await apiGet(
         `/announcements/active?platform=${encodeURIComponent(platform)}&appVersion=${encodeURIComponent(APP_VERSION)}`,
       );
-      setAnnouncement(Array.isArray(items) && items.length ? items[0] : null);
+      const saved = await AsyncStorage.getItem('zannypay:public-announcement-dismissals');
+      const dismissedIds = saved ? JSON.parse(saved) : [];
+      const visible = Array.isArray(items)
+        ? items.filter((item) => !dismissedIds.includes(item.id))
+        : [];
+      setAnnouncement(visible.length ? visible[0] : null);
     } catch {
       // Announcements are non-critical; never interrupt wallet or navigation
       // when the network is unavailable.
@@ -56,9 +62,30 @@ export default function AnnouncementBanner() {
     if (!announcement || announcement.isForcedUpdate || busy) return;
     setBusy(true);
     try {
-      await apiPost(`/announcements/${encodeURIComponent(announcement.id)}/dismiss`, { appVersion: APP_VERSION });
+      const result = await apiPost(
+        `/announcements/${encodeURIComponent(announcement.id)}/dismiss`,
+        { appVersion: APP_VERSION },
+      );
+      if (!result?.persisted) {
+        const saved = await AsyncStorage.getItem('zannypay:public-announcement-dismissals');
+        const dismissedIds = saved ? JSON.parse(saved) : [];
+        await AsyncStorage.setItem(
+          'zannypay:public-announcement-dismissals',
+          JSON.stringify([...new Set([...dismissedIds, announcement.id])]),
+        );
+      }
     } catch {
-      // Hide for this session even if the dismissal request cannot be saved.
+      // Persist a local dismissal for public visitors or while offline.
+      try {
+        const saved = await AsyncStorage.getItem('zannypay:public-announcement-dismissals');
+        const dismissedIds = saved ? JSON.parse(saved) : [];
+        await AsyncStorage.setItem(
+          'zannypay:public-announcement-dismissals',
+          JSON.stringify([...new Set([...dismissedIds, announcement.id])]),
+        );
+      } catch {
+        // The announcement is still hidden for this session.
+      }
     } finally {
       setAnnouncement(null);
       setBusy(false);
