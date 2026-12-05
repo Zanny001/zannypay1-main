@@ -18,6 +18,15 @@ import { apiGet, apiPost } from '../services/apiClient';
 
 const APP_VERSION = Constants.expoConfig?.version || '1.1.2';
 
+async function savePublicDismissal(id) {
+  const saved = await AsyncStorage.getItem('zannypay:public-announcement-dismissals');
+  const dismissedIds = saved ? JSON.parse(saved) : [];
+  await AsyncStorage.setItem(
+    'zannypay:public-announcement-dismissals',
+    JSON.stringify([...new Set([...dismissedIds, id])]),
+  );
+}
+
 function safeHttpsUrl(value) {
   if (typeof value !== 'string') return null;
   try {
@@ -28,7 +37,7 @@ function safeHttpsUrl(value) {
   }
 }
 
-export default function AnnouncementBanner() {
+export default function AnnouncementBanner({ authenticated = false }) {
   const [announcement, setAnnouncement] = useState(null);
   const [busy, setBusy] = useState(false);
 
@@ -66,30 +75,19 @@ export default function AnnouncementBanner() {
     if (!announcement || announcement.isForcedUpdate || busy) return;
     setBusy(true);
     try {
-      const result = await apiPost(
-        `/announcements/${encodeURIComponent(announcement.id)}/dismiss`,
-        { appVersion: APP_VERSION },
-      );
-      if (!result?.persisted) {
-        const saved = await AsyncStorage.getItem('zannypay:public-announcement-dismissals');
-        const dismissedIds = saved ? JSON.parse(saved) : [];
-        await AsyncStorage.setItem(
-          'zannypay:public-announcement-dismissals',
-          JSON.stringify([...new Set([...dismissedIds, announcement.id])]),
+      if (authenticated) {
+        const result = await apiPost(
+          `/announcements/${encodeURIComponent(announcement.id)}/dismiss`,
+          { appVersion: APP_VERSION },
         );
+        if (!result?.persisted) await savePublicDismissal(announcement.id);
+      } else {
+        await savePublicDismissal(announcement.id);
       }
     } catch {
-      // Persist a local dismissal for public visitors or while offline.
-      try {
-        const saved = await AsyncStorage.getItem('zannypay:public-announcement-dismissals');
-        const dismissedIds = saved ? JSON.parse(saved) : [];
-        await AsyncStorage.setItem(
-          'zannypay:public-announcement-dismissals',
-          JSON.stringify([...new Set([...dismissedIds, announcement.id])]),
-        );
-      } catch {
-        // The announcement is still hidden for this session.
-      }
+      // Public dismissals are device-local. Signed-in dismissals are never
+      // queued or stored globally when the network is unavailable.
+      if (!authenticated) await savePublicDismissal(announcement.id).catch(() => {});
     } finally {
       setAnnouncement(null);
       setBusy(false);
