@@ -90,11 +90,18 @@ export default function SavingsScreen({ navigation }) {
         <TouchableOpacity
           accessibilityRole="button"
           accessibilityLabel="Go back"
-          onPress={() => navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Main')}
-          style={styles.backButton}
-          hitSlop={10}
+          accessibilityHint="Returns to the previous ZannyPay screen"
+          onPress={() => {
+            if (navigation.canGoBack()) {
+              navigation.goBack();
+            } else {
+              navigation.navigate('Main');
+            }
+          }}
+          style={[styles.backButton, { backgroundColor: theme.surface, borderColor: theme.border }]}
+          hitSlop={12}
         >
-          <Ionicons name="arrow-back" size={24} color={theme.text} />
+          <Ionicons name="chevron-back" size={25} color={theme.primary} />
         </TouchableOpacity>
         <Text style={[styles.headerTitle, { color: theme.text }]}>Wealth</Text>
         <TouchableOpacity onPress={() => setCreateVisible(true)}>
@@ -273,7 +280,7 @@ export default function SavingsScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  backButton: { width: 40, height: 40, alignItems: 'flex-start', justifyContent: 'center' },
+  backButton: { width: 42, height: 42, borderRadius: 21, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginRight: 8 },
   header: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 20, paddingBottom: 15, alignItems: 'center' },
   headerTitle: { fontSize: 22, fontWeight: '800' },
   scrollContainer: { paddingHorizontal: 20 },
