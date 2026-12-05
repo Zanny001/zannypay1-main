@@ -519,7 +519,7 @@ export default function AirtimeScreen({ navigation, route }) {
         ) : (
           <View style={[styles.disabledAction, { backgroundColor: theme.surfaceAlt, borderColor: theme.border }]}>
             <Ionicons name="shield-checkmark-outline" size={18} color={theme.textMuted} />
-            <Text style={[styles.disabledActionText, { color: theme.textMuted }]}>Purchases are paused until the backend provider configuration, fulfilment and reconciliation checks are verified.</Text>
+            <Text style={[styles.disabledActionText, { color: theme.textMuted }]}>Sandbox purchases are paused until the backend purchase and reconciliation checks are verified. No charge will be made while purchases are paused.</Text>
           </View>
         )}
 
