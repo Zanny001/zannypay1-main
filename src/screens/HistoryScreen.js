@@ -148,7 +148,7 @@ export default function HistoryScreen({ navigation }) {
         sections={sections}
         keyExtractor={(item) => String(item.id || item.reference || item.createdAt || item.date)}
         contentContainerStyle={[styles.listContent, { flexGrow: 1 }]}
-        renderItem={({ item }) => <TransactionRow txn={item} onPress={() => openReceipt(item)} />
+        renderItem={({ item }) => <TransactionRow txn={item} onPress={() => openReceipt(item)} />}
         renderSectionHeader={({ section: { title } }) => (
           <Text style={[styles.sectionHeader, { color: theme.textMuted, backgroundColor: theme.background }]}>{title}</Text>
         )}
