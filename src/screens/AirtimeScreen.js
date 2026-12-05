@@ -41,7 +41,7 @@ export default function AirtimeScreen({ navigation, route }) {
   const [statusLoading, setStatusLoading] = useState(false);
   const [purchaseResult, setPurchaseResult] = useState(null);
   const [purchaseEnabled, setPurchaseEnabled] = useState(false);
-  const [purchaseEnvironment, setPurchaseEnvironment] = useState('sandbox');
+  const [purchaseEnvironment, setPurchaseEnvironment] = useState('checking');
   const [purchaseGateLoading, setPurchaseGateLoading] = useState(true);
 
   useEffect(() => {
@@ -49,7 +49,7 @@ export default function AirtimeScreen({ navigation, route }) {
     fetchVtpassBillStatus().then((result) => {
       if (!alive) return;
       setPurchaseEnabled(result.ok && result.enabled === true);
-      setPurchaseEnvironment(result.environment || 'sandbox');
+      setPurchaseEnvironment(result.ok ? (result.environment || 'unknown') : 'unavailable');
       setPurchaseGateLoading(false);
     });
     return () => { alive = false; };
