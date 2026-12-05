@@ -1,9 +1,11 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
   View, Text, StyleSheet, SafeAreaView, ScrollView, TouchableOpacity,
-  ActivityIndicator, Dimensions, Animated, Modal, TextInput, KeyboardAvoidingView, Platform,
+  ActivityIndicator, Dimensions, Animated, Modal, TextInput, KeyboardAvoidingView, Platform, AppState,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useFocusEffect, useIsFocused } from '@react-navigation/native';
+import * as LocalAuthentication from 'expo-local-authentication';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
@@ -67,6 +69,14 @@ function CardFace({ card, revealed, holderName }) {
         <Text style={styles.networkWordmark}>{meta.label}</Text>
       </View>
 
+      <View style={styles.cardChipRow}>
+        <View style={styles.cardChip}>
+          <View style={styles.cardChipVertical} />
+          <View style={styles.cardChipHorizontal} />
+        </View>
+        <Ionicons name="wifi-outline" size={19} color="rgba(255,255,255,0.78)" style={styles.contactlessIcon} />
+      </View>
+
       <Text style={styles.cardNumber} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78}>{panDisplay}</Text>
 
       <View style={styles.cardBottom}>
@@ -90,15 +100,15 @@ function CardFace({ card, revealed, holderName }) {
   );
 }
 
-function AddCardTile({ onPress }) {
+function AddCardTile({ onPress, theme }) {
   return (
-    <PressableScale onPress={onPress} style={styles.addCardTile}>
-      <View style={styles.addCardInner}>
-        <View style={styles.addCardIconWrap}>
-          <Ionicons name="add" size={28} color={colors.primary} />
+    <PressableScale onPress={onPress} style={[styles.addCardTile, { backgroundColor: theme.surface }]} accessibilityRole="button" accessibilityLabel="Add a card">
+      <View style={[styles.addCardInner, { borderColor: theme.border }]}>
+        <View style={[styles.addCardIconWrap, { backgroundColor: `${theme.primary}18` }]}>
+          <Ionicons name="add" size={28} color={theme.primary} />
         </View>
-        <Text style={styles.addCardText}>Add a Card</Text>
-        <Text style={styles.addCardSubtext}>Request new or link existing</Text>
+        <Text style={[styles.addCardText, { color: theme.text }]}>Add a Card</Text>
+        <Text style={[styles.addCardSubtext, { color: theme.textMuted }]}>Request new or link existing</Text>
       </View>
     </PressableScale>
   );
@@ -107,6 +117,7 @@ function AddCardTile({ onPress }) {
 export default function CardScreen({ navigation }) {
   const { theme } = useTheme();
   const { alert } = useAlert();
+  const isFocused = useIsFocused();
   const {
     user, cards, toggleCardFreeze, requestVirtualCard, linkExternalCard,
     setDefaultCard, updateCardLimits, removeCard, fetchCardActivity,
@@ -114,6 +125,7 @@ export default function CardScreen({ navigation }) {
 
   const [activeIndex, setActiveIndex] = useState(0);
   const [showDetails, setShowDetails] = useState(false);
+  const [authenticating, setAuthenticating] = useState(false);
   const [loading, setLoading] = useState(false);
   const [linkModalVisible, setLinkModalVisible] = useState(false);
   const [authCode, setAuthCode] = useState('');
@@ -129,13 +141,38 @@ export default function CardScreen({ navigation }) {
   const scrollRef = useRef(null);
 
   const activeCard = cards?.[activeIndex] || null;
+  const activeCardIdRef = useRef(activeCard?.id);
+  const activeCardFrozenRef = useRef(activeCard?.isFrozen);
+  const isFocusedRef = useRef(isFocused);
+  activeCardIdRef.current = activeCard?.id;
+  activeCardFrozenRef.current = activeCard?.isFrozen;
+  isFocusedRef.current = isFocused;
 
   // Reveal state resets the moment the selected card changes — a user
   // scrolling from a revealed card to another one should never see the
   // new card's PAN pre-exposed just because the previous one was open.
   useEffect(() => {
     setShowDetails(false);
-  }, [activeIndex]);
+  }, [activeIndex, activeCard?.id, activeCard?.isFrozen]);
+
+  // Exposed card details are temporary: hide automatically after 20 seconds,
+  // and immediately whenever the app is backgrounded or this screen blurs.
+  useEffect(() => {
+    if (!showDetails) return undefined;
+    const timeout = setTimeout(() => setShowDetails(false), 20000);
+    return () => clearTimeout(timeout);
+  }, [showDetails, activeIndex, activeCard?.id]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') setShowDetails(false);
+    });
+    return () => subscription.remove();
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => () => setShowDetails(false), []),
+  );
 
   useEffect(() => {
     if (!activeCard) {
@@ -144,10 +181,16 @@ export default function CardScreen({ navigation }) {
     }
     let cancelled = false;
     setActivityLoading(true);
-    fetchCardActivity(activeCard.id).then((res) => {
-      if (!cancelled) setActivity(res.ok ? res.data : []);
-      if (!cancelled) setActivityLoading(false);
-    });
+    fetchCardActivity(activeCard.id)
+      .then((res) => {
+        if (!cancelled) setActivity(res.ok ? res.data : []);
+      })
+      .catch(() => {
+        if (!cancelled) setActivity([]);
+      })
+      .finally(() => {
+        if (!cancelled) setActivityLoading(false);
+      });
     return () => {
       cancelled = true;
     };
@@ -161,26 +204,72 @@ export default function CardScreen({ navigation }) {
     },
   });
 
+  const handleRevealDetails = async () => {
+    if (showDetails) {
+      setShowDetails(false);
+      return;
+    }
+    if (authenticating || activeCard?.isFrozen || !activeCard || !isFocused) return;
+    if (Platform.OS === 'web') {
+      alert('Reveal unavailable', 'For your security, full card details can only be revealed in the ZannyPay mobile app.');
+      return;
+    }
+
+    const requestedCardId = activeCard.id;
+    setAuthenticating(true);
+    try {
+      const [hasHardware, isEnrolled] = await Promise.all([
+        LocalAuthentication.hasHardwareAsync(),
+        LocalAuthentication.isEnrolledAsync(),
+      ]);
+      if (!hasHardware || !isEnrolled) {
+        alert('Set up device security', 'Enable fingerprint or face authentication on this device before revealing full card details.');
+        return;
+      }
+      const result = await LocalAuthentication.authenticateAsync({
+        promptMessage: 'Authenticate to reveal card details',
+        cancelLabel: 'Cancel',
+        disableDeviceFallback: false,
+      });
+      if (result.success && isFocusedRef.current && AppState.currentState === 'active' && activeCardIdRef.current === requestedCardId && !activeCardFrozenRef.current) {
+        setShowDetails(true);
+      } else if (!result.success && !['user_cancel', 'system_cancel'].includes(result.error)) {
+        alert('Authentication failed', 'Your card details remain hidden. Please authenticate and try again.');
+      }
+    } catch {
+      alert('Authentication unavailable', 'We could not verify your identity. Your card details remain hidden.');
+    } finally {
+      setAuthenticating(false);
+    }
+  };
+
   const handleToggleFreeze = async () => {
-    if (!activeCard) return;
+    if (!activeCard || loading) return;
     haptic.medium();
     setLoading(true);
-    const res = await toggleCardFreeze(activeCard.id, !activeCard.isFrozen);
-    setLoading(false);
-    if (res.ok) {
-      haptic.success();
-    } else {
-      alert('Error', res.error || 'Could not update card status.');
+    try {
+      const res = await toggleCardFreeze(activeCard.id, !activeCard.isFrozen);
+      if (res.ok) haptic.success();
+      else alert('Error', res.error || 'Could not update card status.');
+    } catch {
+      alert('Error', 'We could not update this card right now. Please try again.');
+    } finally {
+      setLoading(false);
     }
   };
 
   const handleSetDefault = async () => {
-    if (!activeCard || activeCard.isDefault) return;
+    if (!activeCard || activeCard.isDefault || loading) return;
     setLoading(true);
-    const res = await setDefaultCard(activeCard.id);
-    setLoading(false);
-    if (res.ok) haptic.success();
-    else alert('Error', res.error || 'Could not set this as your default card.');
+    try {
+      const res = await setDefaultCard(activeCard.id);
+      if (res.ok) haptic.success();
+      else alert('Error', res.error || 'Could not set this as your default card.');
+    } catch {
+      alert('Error', 'We could not update your default card. Please try again.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleRemoveCard = () => {
@@ -195,10 +284,15 @@ export default function CardScreen({ navigation }) {
           style: 'destructive',
           onPress: async () => {
             setLoading(true);
-            const res = await removeCard(activeCard.id);
-            setLoading(false);
-            if (!res.ok) alert('Error', res.error || 'Could not remove this card.');
-            else setActiveIndex(0);
+            try {
+              const res = await removeCard(activeCard.id);
+              if (!res.ok) alert('Error', res.error || 'Could not remove this card.');
+              else setActiveIndex(0);
+            } catch {
+              alert('Error', 'We could not remove this card. Please try again.');
+            } finally {
+              setLoading(false);
+            }
           },
         },
       ]
@@ -225,33 +319,43 @@ export default function CardScreen({ navigation }) {
 
   const doRequestCard = async (network) => {
     setLoading(true);
-    const res = await requestVirtualCard(network);
-    setLoading(false);
-    if (res.ok) {
-      haptic.success();
-      alert('Card Created', 'Your new card is ready to use.', undefined, { type: 'success' });
-    } else {
-      alert('Error', res.error || 'Could not generate a new card.');
+    try {
+      const res = await requestVirtualCard(network);
+      if (res.ok) {
+        haptic.success();
+        alert('Card Created', 'Your new card is ready to use.', undefined, { type: 'success' });
+      } else {
+        alert('Error', res.error || 'Could not generate a new card.');
+      }
+    } catch {
+      alert('Error', 'We could not request a card right now. Please try again.');
+    } finally {
+      setLoading(false);
     }
   };
 
   const handleLinkCard = async () => {
-    if (!authCode.trim()) return;
+    if (!authCode.trim() || linking) return;
     setLinking(true);
-    const res = await linkExternalCard(authCode.trim());
-    setLinking(false);
-    if (res.ok) {
-      setLinkModalVisible(false);
-      setAuthCode('');
-      haptic.success();
-      alert('Card Linked', 'Your card has been linked successfully.', undefined, { type: 'success' });
-    } else {
+    try {
+      const res = await linkExternalCard(authCode.trim());
+      if (res.ok) {
+        setLinkModalVisible(false);
+        setAuthCode('');
+        haptic.success();
+        alert('Card Linked', 'Your card has been linked successfully.', undefined, { type: 'success' });
+      } else {
       // Honest by design: with no real card-tokenization processor
       // configured on this backend deployment, this surfaces the
       // backend's own clear "not available" message rather than the UI
       // pretending the link worked. See cards/providers/card-linking.
       // provider.ts on the backend for the real integration shape.
-      alert('Could Not Link Card', res.error || 'Please try again.');
+        alert('Could Not Link Card', res.error || 'Please try again.');
+      }
+    } catch {
+      alert('Could Not Link Card', 'We could not link this card right now. Please try again.');
+    } finally {
+      setLinking(false);
     }
   };
 
@@ -263,15 +367,20 @@ export default function CardScreen({ navigation }) {
   };
 
   const handleSaveLimits = async () => {
-    if (!activeCard) return;
+    if (!activeCard || savingLimits) return;
     setSavingLimits(true);
-    const res = await updateCardLimits(activeCard.id, dailyLimitInput, monthlyLimitInput);
-    setSavingLimits(false);
-    if (res.ok) {
-      setLimitsModalVisible(false);
-      haptic.success();
-    } else {
-      alert('Error', res.error || 'Could not update limits.');
+    try {
+      const res = await updateCardLimits(activeCard.id, dailyLimitInput, monthlyLimitInput);
+      if (res.ok) {
+        setLimitsModalVisible(false);
+        haptic.success();
+      } else {
+        alert('Error', res.error || 'Could not update limits.');
+      }
+    } catch {
+      alert('Error', 'We could not save your card limits. Please try again.');
+    } finally {
+      setSavingLimits(false);
     }
   };
 
@@ -294,6 +403,11 @@ export default function CardScreen({ navigation }) {
             </View>
           </View>
 
+          <View style={[styles.securityBanner, { backgroundColor: theme.surfaceAlt }]}>
+            <Ionicons name="shield-checkmark-outline" size={17} color={theme.primary} />
+            <Text style={[styles.securityBannerText, { color: theme.textMuted }]}>Card details stay masked until you authenticate. Revealed details hide automatically.</Text>
+          </View>
+
           {/* ---------- Carousel ---------- */}
           <Animated.ScrollView
             ref={scrollRef}
@@ -304,14 +418,15 @@ export default function CardScreen({ navigation }) {
             showsHorizontalScrollIndicator={false}
             onScroll={handleScroll}
             scrollEventThrottle={16}
-            contentContainerStyle={{ paddingRight: CARD_SPACING }}
+            style={styles.cardCarousel}
+            contentContainerStyle={styles.cardCarouselContent}
           >
             {(cards || []).map((card, i) => (
               <View key={card.id} style={{ marginRight: CARD_SPACING }}>
                 <CardFace card={card} revealed={showDetails && i === activeIndex} holderName={user?.name} />
               </View>
             ))}
-            <AddCardTile onPress={openAddCardChoice} />
+            <AddCardTile onPress={openAddCardChoice} theme={theme} />
           </Animated.ScrollView>
 
           {/* Dot pagination — only meaningful with 2+ real cards */}
@@ -342,21 +457,21 @@ export default function CardScreen({ navigation }) {
                   <Text style={[styles.actionLabel, { color: theme.textMuted }]}>{activeCard.isFrozen ? 'Unfreeze' : 'Freeze'}</Text>
                 </PressableScale>
 
-                <PressableScale style={styles.actionBtn} onPress={() => !activeCard.isFrozen && setShowDetails((s) => !s)} disabled={activeCard.isFrozen}>
+                <PressableScale style={styles.actionBtn} onPress={handleRevealDetails} disabled={activeCard.isFrozen || loading || authenticating}>
                   <View style={[styles.actionIconWrap, { backgroundColor: theme.surfaceAlt, opacity: activeCard.isFrozen ? 0.4 : 1 }]}>
-                    <Ionicons name={showDetails ? 'eye-off-outline' : 'eye-outline'} size={20} color={theme.text} />
+                    {authenticating ? <ActivityIndicator size="small" color={theme.primary} /> : <Ionicons name={showDetails ? 'eye-off-outline' : 'eye-outline'} size={20} color={theme.text} />}
                   </View>
-                  <Text style={[styles.actionLabel, { color: theme.textMuted }]}>Reveal</Text>
+                  <Text style={[styles.actionLabel, { color: theme.textMuted }]}>{authenticating ? 'Verifying…' : showDetails ? 'Hide' : 'Reveal'}</Text>
                 </PressableScale>
 
-                <PressableScale style={styles.actionBtn} onPress={handleSetDefault} disabled={activeCard.isDefault}>
+                <PressableScale style={styles.actionBtn} onPress={handleSetDefault} disabled={activeCard.isDefault || loading}>
                   <View style={[styles.actionIconWrap, { backgroundColor: theme.surfaceAlt, opacity: activeCard.isDefault ? 0.4 : 1 }]}>
                     <Ionicons name="star-outline" size={20} color={theme.text} />
                   </View>
                   <Text style={[styles.actionLabel, { color: theme.textMuted }]}>{activeCard.isDefault ? 'Default' : 'Set Default'}</Text>
                 </PressableScale>
 
-                <PressableScale style={styles.actionBtn} onPress={openLimitsModal}>
+                <PressableScale style={styles.actionBtn} onPress={openLimitsModal} disabled={loading}>
                   <View style={[styles.actionIconWrap, { backgroundColor: theme.surfaceAlt }]}>
                     <Ionicons name="options-outline" size={20} color={theme.text} />
                   </View>
@@ -402,21 +517,21 @@ export default function CardScreen({ navigation }) {
               <View style={[styles.section, { backgroundColor: theme.surface }]}>
                 <Text style={[styles.sectionTitle, { color: theme.text }]}>Card Services</Text>
                 <View style={styles.servicesGrid}>
-                  <PressableScale style={styles.serviceItem} onPress={() => navigation.navigate('Statement')}>
+                  <PressableScale style={[styles.serviceItem, { borderColor: theme.border, backgroundColor: theme.surfaceAlt }]} onPress={() => navigation.navigate('Statement')}>
                     <Ionicons name="document-text-outline" size={20} color={theme.primary} />
                     <Text style={[styles.serviceLabel, { color: theme.text }]}>Statement</Text>
                   </PressableScale>
-                  <PressableScale style={styles.serviceItem} onPress={() => navigation.navigate('Disputes')}>
+                  <PressableScale style={[styles.serviceItem, { borderColor: theme.border, backgroundColor: theme.surfaceAlt }]} onPress={() => navigation.navigate('Disputes')}>
                     <Ionicons name="alert-circle-outline" size={20} color={theme.primary} />
                     <Text style={[styles.serviceLabel, { color: theme.text }]}>Dispute a Charge</Text>
                   </PressableScale>
-                  <PressableScale style={styles.serviceItem} onPress={openLimitsModal}>
+                  <PressableScale style={[styles.serviceItem, { borderColor: theme.border, backgroundColor: theme.surfaceAlt }]} onPress={openLimitsModal}>
                     <Ionicons name="options-outline" size={20} color={theme.primary} />
                     <Text style={[styles.serviceLabel, { color: theme.text }]}>Manage Limits</Text>
                   </PressableScale>
-                  <PressableScale style={styles.serviceItem} onPress={handleRemoveCard}>
-                    <Ionicons name="trash-outline" size={20} color={colors.danger} />
-                    <Text style={[styles.serviceLabel, { color: colors.danger }]}>Remove Card</Text>
+                  <PressableScale style={[styles.serviceItem, { borderColor: theme.border, backgroundColor: theme.surfaceAlt }]} onPress={handleRemoveCard}>
+                    <Ionicons name="trash-outline" size={20} color={theme.danger} />
+                    <Text style={[styles.serviceLabel, { color: theme.danger }]}>Remove Card</Text>
                   </PressableScale>
                 </View>
               </View>
@@ -497,6 +612,18 @@ const styles = StyleSheet.create({
   title: { fontSize: 22, fontWeight: '800', fontFamily: fonts.extraBold },
   subtitle: { fontSize: 13, fontFamily: fonts.regular, marginTop: 2 },
 
+  securityBanner: { flexDirection: 'row', alignItems: 'center', gap: 9, padding: 12, borderRadius: 12, marginBottom: 16 },
+  securityBannerText: { flex: 1, fontSize: 11, lineHeight: 16, fontWeight: '600' },
+  cardCarousel: {
+    width: '100%',
+    marginHorizontal: -20,
+    overflow: 'visible',
+  },
+  cardCarouselContent: {
+    paddingHorizontal: 20,
+    paddingRight: 34,
+  },
+
   creditCard: {
     width: CARD_WIDTH, height: CARD_HEIGHT, borderRadius: 20, padding: 22,
     justifyContent: 'space-between', overflow: 'hidden',
@@ -512,7 +639,12 @@ const styles = StyleSheet.create({
   defaultPill: { backgroundColor: 'rgba(255,255,255,0.18)', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, marginTop: 6, alignSelf: 'flex-start' },
   defaultPillText: { color: '#fff', fontSize: 9, fontWeight: '800', letterSpacing: 1 },
   networkWordmark: { color: '#fff', fontSize: 18, fontWeight: '800', fontStyle: 'italic' },
-  cardNumber: { color: '#fff', fontSize: 18, fontWeight: '700', letterSpacing: 1.8, maxWidth: '100%' },
+  cardChipRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8, marginBottom: 11 },
+  cardChip: { width: 38, height: 28, borderRadius: 6, borderWidth: 1, borderColor: 'rgba(255,255,255,0.45)', backgroundColor: '#D8C79F', overflow: 'hidden', justifyContent: 'center' },
+  cardChipVertical: { position: 'absolute', top: 0, bottom: 0, left: 12, right: 12, borderLeftWidth: 1, borderRightWidth: 1, borderColor: '#8E7D58' },
+  cardChipHorizontal: { height: 8, borderTopWidth: 1, borderBottomWidth: 1, borderColor: '#8E7D58' },
+  contactlessIcon: { transform: [{ rotate: '90deg' }] },
+    cardNumber: { color: '#fff', fontSize: 18, fontWeight: '700', letterSpacing: 1.8, maxWidth: '100%' },
   cardBottom: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
   cardLabel: { color: 'rgba(255,255,255,0.5)', fontSize: 9, fontWeight: '600', letterSpacing: 1, marginBottom: 2 },
   cardValue: { color: '#fff', fontSize: 12, fontWeight: '700', maxWidth: 190, flexShrink: 1 },
@@ -550,9 +682,37 @@ const styles = StyleSheet.create({
   limitLabel: { fontSize: 12, fontWeight: '600' },
   limitValue: { fontSize: 12, fontWeight: '700' },
 
-  servicesGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  serviceItem: { width: '48%', minHeight: 54, flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 10, paddingHorizontal: 10, borderRadius: 12, borderWidth: 1, borderColor: '#1B3B57' },
-  serviceLabel: { flex: 1, minWidth: 0, fontSize: 12.5, lineHeight: 17, fontWeight: '700', flexShrink: 1 },
+  servicesGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    rowGap: 10,
+    columnGap: 10,
+    width: '100%',
+  },
+  serviceItem: {
+    flexBasis: '47%',
+    flexGrow: 1,
+    flexShrink: 0,
+    minWidth: 112,
+    minHeight: 64,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  serviceLabel: {
+    flex: 1,
+    minWidth: 0,
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: '700',
+    flexShrink: 1,
+    flexWrap: 'wrap',
+  },
 
   emptyActivityText: { fontSize: 13, textAlign: 'center', paddingVertical: 20 },
 
