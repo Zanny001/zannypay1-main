@@ -55,7 +55,11 @@ export default function AnnouncementBanner() {
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') refresh();
     });
-    return () => subscription.remove();
+    const refreshInterval = setInterval(refresh, 5 * 60 * 1000);
+    return () => {
+      subscription.remove();
+      clearInterval(refreshInterval);
+    };
   }, [refresh]);
 
   const dismiss = async () => {
