@@ -183,7 +183,8 @@ export default function AnnouncementBanner({ authenticated = false }) {
             disabled={busy}
             style={styles.snoozeButton}
           >
-            <Text style={styles.snoozeText}>Remind tomorrow</Text>
+            <Ionicons name="time-outline" size={12} color="#B9D9EF" />
+            <Text style={styles.snoozeText}>24h</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -241,7 +242,7 @@ const styles = StyleSheet.create({
   mandatory: { color: '#FFC7C7', fontSize: 9, fontWeight: '800', letterSpacing: 0.7, marginTop: 3 },
   actionButton: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: '#22B8E6', paddingHorizontal: 13, paddingVertical: 9, borderRadius: 999 },
   actionText: { color: '#06194A', fontSize: 11, fontWeight: '800' },
-  snoozeButton: { paddingHorizontal: 4, paddingVertical: 8 },
+  snoozeButton: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 5, paddingVertical: 8 },
   snoozeText: { color: '#B9D9EF', fontSize: 10, fontWeight: '700' },
   modalBackdrop: { flex: 1, backgroundColor: 'rgba(2,9,29,0.88)', alignItems: 'center', justifyContent: 'center', padding: 24 },
   modalCard: { width: '100%', maxWidth: 420, borderRadius: 28, backgroundColor: '#071B4A', borderWidth: 1, borderColor: 'rgba(34,184,230,0.32)', padding: 26, alignItems: 'center' },
