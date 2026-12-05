@@ -6,7 +6,7 @@
     "version": "1.1.2",
     "sdkVersion": "54.0.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "automatic",
     "icon": "assets/icon.png",
     "splash": {
       "image": "assets/splash-icon.png",
@@ -53,6 +53,12 @@
         "expo-contacts",
         {
           "contactsPermission": "ZannyPay accesses your contacts only when you choose a recipient for an airtime or data top-up."
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Allow ZannyPay to use Face ID to protect access to your card details."
         }
       ]
     ],
