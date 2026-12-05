@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { NavigationContainer, DefaultTheme, DarkTheme, createNavigationContainerRef } from '@react-navigation/native';
 import * as Notifications from 'expo-notifications';
+import * as Linking from 'expo-linking';
 import { Platform } from 'react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -52,11 +53,81 @@ import ReferralScreen from '../screens/ReferralScreen';
 import DisputesScreen from '../screens/DisputesScreen';
 import SavingsScreen from '../screens/SavingsScreen';
 import LoanScreen from '../screens/LoanScreen';
+import FinanceHubScreen from '../screens/FinanceHubScreen';
 
 
 const navigationRef = createNavigationContainerRef();
 let pendingPushData = null;
 let lastHandledPushId = null;
+let pendingDeepLink = null;
+let lastHandledDeepLink = null;
+
+const TAB_DEEP_LINKS = {
+  home: 'DashboardTab',
+  wealth: 'WealthTab',
+  finance: 'FinanceTab',
+  rewards: 'RewardsTab',
+  me: 'Profile',
+};
+
+const STACK_DEEP_LINKS = {
+  transfer: 'Transfer',
+  airtime: 'Airtime',
+  bills: 'Bills',
+  qr: 'QRPay',
+  'qr-pay': 'QRPay',
+  history: 'History',
+  cards: 'Cards',
+  statement: 'Statement',
+  beneficiaries: 'Beneficiaries',
+  recipients: 'Beneficiaries',
+  'recurring-transfers': 'RecurringTransfers',
+  loans: 'Loans',
+  budget: 'Budget',
+  invoices: 'InvoicesList',
+  support: 'Support',
+  security: 'Security',
+  kyc: 'KYC',
+  disputes: 'Disputes',
+};
+
+function navigateFromDeepLink(url) {
+  if (typeof url !== 'string' || !url) return;
+  if (!navigationRef.isReady()) {
+    pendingDeepLink = url;
+    return;
+  }
+  const parsed = Linking.parse(url);
+  const pathSegments = (parsed.path || '').split('/').filter(Boolean);
+  const expoPathIndex = pathSegments.indexOf('--');
+  const routePath =
+    (expoPathIndex >= 0
+      ? pathSegments[expoPathIndex + 1]
+      : parsed.hostname || pathSegments[0]
+    )?.toLowerCase();
+  if (!routePath) return;
+  const tab = TAB_DEEP_LINKS[routePath];
+  if (tab) {
+    navigationRef.navigate('Main', { screen: tab });
+    return;
+  }
+  const destination = STACK_DEEP_LINKS[routePath];
+  if (destination) navigationRef.navigate(destination);
+}
+
+function flushPendingNavigation() {
+  if (!navigationRef.isReady()) return;
+  if (pendingPushData) {
+    const data = pendingPushData;
+    pendingPushData = null;
+    navigateFromPush(data);
+  }
+  if (pendingDeepLink) {
+    const url = pendingDeepLink;
+    pendingDeepLink = null;
+    navigateFromDeepLink(url);
+  }
+}
 
 function navigateFromPush(data) {
   if (!data || typeof data.type !== 'string') return;
@@ -96,10 +167,10 @@ function MainTabs() {
       tabBar={(props) => <AnimatedTabBar {...props} />}
     >
       <Tab.Screen name="DashboardTab" component={DashboardScreen} options={{ title: 'Home' }} />
-      <Tab.Screen name="Cards" component={CardScreen} options={{ title: 'Cards' }} />
-      <Tab.Screen name="QRPay" component={QRPayScreen} options={{ title: 'Scan & Pay' }} />
-      <Tab.Screen name="History" component={HistoryScreen} options={{ title: 'History' }} />
-      <Tab.Screen name="Profile" component={ProfileScreen} options={{ title: 'Profile' }} />
+      <Tab.Screen name="WealthTab" component={SavingsScreen} options={{ title: 'Wealth' }} />
+      <Tab.Screen name="FinanceTab" component={FinanceHubScreen} options={{ title: 'Finance' }} />
+      <Tab.Screen name="RewardsTab" component={ReferralScreen} options={{ title: 'Rewards' }} />
+      <Tab.Screen name="Profile" component={ProfileScreen} options={{ title: 'Me' }} />
     </Tab.Navigator>
   );
 }
@@ -192,6 +263,33 @@ export default function AppNavigator() {
     return () => subscription.remove();
   }, [isAuthenticated]);
 
+  // The app declares the zannypay URL scheme in app.json. Keep links tapped
+  // before sign-in queued, then resolve them against the authenticated stack.
+  useEffect(() => {
+    const handleUrl = ({ url }) => {
+      if (!url || url === lastHandledDeepLink) return;
+      lastHandledDeepLink = url;
+      if (!isAuthenticated) pendingDeepLink = url;
+      else navigateFromDeepLink(url);
+    };
+    Linking.getInitialURL()
+      .then((url) => {
+        if (url) handleUrl({ url });
+      })
+      .catch(() => {});
+    const subscription = Linking.addEventListener('url', handleUrl);
+    return () => subscription.remove();
+  }, [isAuthenticated]);
+
+  // A notification opened while logged out is queued by handleResponse.
+  // NavigationContainer is already ready by the time login replaces AuthStack
+  // with MainStack, so onReady will not fire a second time. Flush that queued
+  // destination on the auth transition to avoid silently losing the tap.
+  useEffect(() => {
+    if (!isAuthenticated || !navigationRef.isReady()) return;
+    flushPendingNavigation();
+  }, [isAuthenticated]);
+
   if (loading) return <SplashScreen />;
   if (!onboarded) return <OnboardingScreen />;
 
@@ -202,11 +300,7 @@ export default function AppNavigator() {
       ref={navigationRef}
       theme={navTheme}
       onReady={() => {
-        if (isAuthenticated && pendingPushData) {
-          const data = pendingPushData;
-          pendingPushData = null;
-          navigateFromPush(data);
-        }
+        if (isAuthenticated) flushPendingNavigation();
       }}
     >
       {isAuthenticated ? <MainStack /> : <AuthStack />}
