@@ -45,11 +45,17 @@ export default function AirtimeScreen({ navigation, route }) {
 
   useEffect(() => {
     let alive = true;
-    fetchVtpassBillStatus().then((result) => {
-      if (!alive) return;
-      setPurchaseEnabled(result.ok && result.enabled === true);
-      setPurchaseGateLoading(false);
-    });
+    fetchVtpassBillStatus()
+      .then((result) => {
+        if (!alive) return;
+        setPurchaseEnabled(result.ok && result.enabled === true);
+      })
+      .catch(() => {
+        if (alive) setPurchaseEnabled(false);
+      })
+      .finally(() => {
+        if (alive) setPurchaseGateLoading(false);
+      });
     return () => { alive = false; };
   }, [fetchVtpassBillStatus]);
 
@@ -67,7 +73,16 @@ export default function AirtimeScreen({ navigation, route }) {
     setSelectedPlan(null);
     setAmount('');
     (async () => {
-      const result = await fetchVtpassServices(identifier);
+      let result;
+      try {
+        result = await fetchVtpassServices(identifier);
+      } catch (error) {
+        if (alive) {
+          setCatalogueError(error?.message || 'VTpass catalogue is unavailable. Check the backend provider configuration.');
+          setCatalogueLoading(false);
+        }
+        return;
+      }
       if (!alive) return;
       if (!result?.ok) {
         setCatalogueError(result?.error || 'Unable to load the provider catalogue.');
@@ -90,7 +105,16 @@ export default function AirtimeScreen({ navigation, route }) {
     setCatalogueLoading(true);
     setCatalogueError('');
     (async () => {
-      const result = await fetchVtpassVariations(selectedService.serviceID);
+      let result;
+      try {
+        result = await fetchVtpassVariations(selectedService.serviceID);
+      } catch (error) {
+        if (alive) {
+          setCatalogueError(error?.message || 'VTpass data plans are unavailable. Check the backend provider configuration.');
+          setCatalogueLoading(false);
+        }
+        return;
+      }
       if (!alive) return;
       if (!result?.ok) {
         setCatalogueError(result?.error || 'Unable to load data plans.');
