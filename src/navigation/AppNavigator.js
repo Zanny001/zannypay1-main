@@ -162,10 +162,13 @@ function MainStack() {
 function AuthStack() {
   const { user } = useWallet();
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false }} initialRouteName={user ? 'Login' : 'Signup'}>
-      <Stack.Screen name="Login" component={LoginScreen} />
-      <Stack.Screen name="Signup" component={SignupScreen} />
-    </Stack.Navigator>
+    <View style={{ flex: 1 }}>
+      <AnnouncementBanner />
+      <Stack.Navigator screenOptions={{ headerShown: false }} initialRouteName={user ? 'Login' : 'Signup'}>
+        <Stack.Screen name="Login" component={LoginScreen} />
+        <Stack.Screen name="Signup" component={SignupScreen} />
+      </Stack.Navigator>
+    </View>
   );
 }
 
@@ -197,7 +200,14 @@ export default function AppNavigator() {
   }, [isAuthenticated]);
 
   if (loading) return <SplashScreen />;
-  if (!onboarded) return <OnboardingScreen />;
+  if (!onboarded) {
+    return (
+      <View style={{ flex: 1 }}>
+        <AnnouncementBanner />
+        <OnboardingScreen />
+      </View>
+    );
+  }
 
   const navTheme = scheme === 'dark' ? DarkTheme : DefaultTheme;
 
