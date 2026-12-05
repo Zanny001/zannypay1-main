@@ -788,7 +788,7 @@ export function WalletProvider({ children }) {
       });
       if (res && res.transactionId && res.status) {
         attempt = { ...attempt, transactionId: res.transactionId };
-        if (res.status === 'completed' || res.status === 'failed') {
+        if (['completed', 'failed', 'reversed', 'refunded'].includes(res.status)) {
           vtpassAttemptRef.current = null;
           await saveJSON(STORAGE_KEYS.VTPASS_ATTEMPT, null);
         } else {
