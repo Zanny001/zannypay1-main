@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { View, Text, StyleSheet, SafeAreaView, TouchableOpacity, TextInput, Share, Animated } from 'react-native';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { View, Text, StyleSheet, SafeAreaView, TouchableOpacity, TextInput, Share, Animated, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Sharing from 'expo-sharing';
@@ -12,6 +12,9 @@ import { maskAccount } from '../utils/format';
 import GradientButton from '../components/GradientButton';
 import FadeInView from '../components/FadeInView';
 import { haptic } from '../theme/motion';
+import { useTheme } from '../context/ThemeContext';
+
+const BRAND_LOGO = require('../../assets/icon.png');
 
 const isValidZannyPayPayload = (payload) => {
   if (!payload || typeof payload !== 'object' || payload.app !== 'ZannyPay') return false;
@@ -25,7 +28,7 @@ const isValidZannyPayPayload = (payload) => {
   return true;
 };
 
-function MyCodeTab({ user }) {
+function MyCodeTab({ user, theme }) {
   const accountNumber = user?.accountNumber || user?.phone || null;
   const [requestAmount, setRequestAmount] = useState('');
   const pulse = useRef(new Animated.Value(0)).current;
@@ -78,37 +81,49 @@ function MyCodeTab({ user }) {
   };
 
   return (
-    <FadeInView style={styles.scroll}>
+    <FadeInView style={[styles.scroll, { backgroundColor: theme.background }]}>
       <View style={styles.codeWrap}>
-        <Animated.View style={[styles.glow, { transform: [{ scale: glowScale }], opacity: glowOpacity }]} />
-        <View ref={codeCardRef} collapsable={false} style={styles.codeCard}>
+        <Animated.View style={[styles.glow, { backgroundColor: theme.primary, transform: [{ scale: glowScale }], opacity: glowOpacity }]} />
+        <View ref={codeCardRef} collapsable={false} style={[styles.codeCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           {accountNumber && /^\d{10,11}$/.test(accountNumber) ? (
-            <QRCode value={qrPayload} size={180} color={colors.textDark} backgroundColor="white" />
+            <QRCode
+                value={qrPayload}
+                size={180}
+                color="#071A2D"
+                backgroundColor="#FFFFFF"
+                ecl="H"
+                logo={BRAND_LOGO}
+                logoSize={36}
+                logoBackgroundColor="#FFFFFF"
+                logoMargin={4}
+                logoBorderRadius={6}
+              />
           ) : (
             <View style={styles.qrUnavailable}>
-              <Ionicons name="qr-code-outline" size={56} color={colors.textMuted} />
-              <Text style={styles.codeCaption}>Your account code is not available yet</Text>
+              <Ionicons name="qr-code-outline" size={56} color={theme.textMuted} />
+              <Text style={[styles.codeCaption, { color: theme.textMuted }]}>Your account code is not available yet</Text>
             </View>
           )}
-          <Text style={styles.codeCaption}>Scan to pay instantly</Text>
+          <Text style={[styles.codeCaption, { color: theme.textMuted }]}>Scan to pay instantly</Text>
         </View>
       </View>
 
       <View style={styles.identityBlock}>
-        <Text style={styles.name}>{user?.name || 'ZannyPay Member'}</Text>
-        <Text style={styles.account}>{accountNumber ? maskAccount(accountNumber) : 'Account pending'} · ZannyPay</Text>
+        <Text style={[styles.name, { color: theme.text }]}>{user?.name || 'ZannyPay Member'}</Text>
+        <Text style={[styles.account, { color: theme.textMuted }]}>{accountNumber ? maskAccount(accountNumber) : 'Account pending'} · ZannyPay</Text>
       </View>
 
       <View style={styles.requestBlock}>
-        <Text style={styles.label}>Request a specific amount (optional)</Text>
+        <Text style={[styles.label, { color: theme.text }]}>Request a specific amount (optional)</Text>
         <TextInput
-          style={styles.input}
+          style={[styles.input, { backgroundColor: theme.surface, borderColor: theme.border, color: theme.text }]}
           placeholder="₦0.00"
+          placeholderTextColor={theme.textMuted}
           keyboardType="decimal-pad"
           value={requestAmount}
           onChangeText={(value) => setRequestAmount(value.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1'))}
         />
-        {!amountIsValid && <Text style={styles.validationText}>Enter a valid amount greater than zero.</Text>}
+        {!amountIsValid && <Text style={[styles.validationText, { color: theme.danger }]}>Enter a valid amount greater than zero.</Text>}
       </View>
 
       <GradientButton
@@ -121,7 +136,7 @@ function MyCodeTab({ user }) {
   );
 }
 
-function ScanTab({ navigation, ownIdentifiers }) {
+function ScanTab({ navigation, ownIdentifiers, theme }) {
   const { alert } = useAlert();
   const [permission, requestPermission] = useCameraPermissions();
   const [scanned, setScanned] = useState(false);
@@ -162,22 +177,27 @@ function ScanTab({ navigation, ownIdentifiers }) {
   );
 
   if (!permission) {
-    return <View style={styles.scanContainer} />;
+    return (
+      <View style={[styles.scanContainer, { backgroundColor: theme.background }]}>
+        <ActivityIndicator size="large" color={theme.primary} />
+        <Text style={[styles.scanHint, { color: theme.textMuted }]}>Preparing secure scanner…</Text>
+      </View>
+    );
   }
 
   if (!permission.granted) {
     return (
-      <View style={[styles.scanContainer, styles.permissionState]}>
-        <Ionicons name="camera-outline" size={48} color={colors.textMuted} />
-        <Text style={styles.permissionTitle}>Camera Access Needed</Text>
-        <Text style={styles.permissionBody}>ZannyPay needs your camera to scan a Pay QR code.</Text>
+      <View style={[styles.scanContainer, styles.permissionState, { backgroundColor: theme.surface }]}>
+        <Ionicons name="camera-outline" size={48} color={theme.textMuted} />
+        <Text style={[styles.permissionTitle, { color: theme.text }]}>Camera Access Needed</Text>
+        <Text style={[styles.permissionBody, { color: theme.textMuted }]}>ZannyPay needs your camera to scan a Pay QR code.</Text>
         <GradientButton title="Enable Camera" onPress={requestPermission} style={{ marginTop: 20, width: '100%' }} />
       </View>
     );
   }
 
   return (
-    <View style={styles.scanContainer}>
+    <View style={[styles.scanContainer, { backgroundColor: theme.background }]}>
       <View style={styles.cameraFrame}>
         <CameraView
           style={StyleSheet.absoluteFillObject}
@@ -186,51 +206,52 @@ function ScanTab({ navigation, ownIdentifiers }) {
           onBarcodeScanned={handleBarcodeScanned}
         />
         <View style={styles.scanCorners} pointerEvents="none">
-          <View style={[styles.corner, styles.cornerTL]} />
-          <View style={[styles.corner, styles.cornerTR]} />
-          <View style={[styles.corner, styles.cornerBL]} />
-          <View style={[styles.corner, styles.cornerBR]} />
+          <View style={[styles.corner, { borderColor: theme.primary }, styles.cornerTL]} />
+          <View style={[styles.corner, { borderColor: theme.primary }, styles.cornerTR]} />
+          <View style={[styles.corner, { borderColor: theme.primary }, styles.cornerBL]} />
+          <View style={[styles.corner, { borderColor: theme.primary }, styles.cornerBR]} />
         </View>
       </View>
-      <Text style={styles.scanHint}>Line up the QR code within the frame</Text>
+      <Text style={[styles.scanHint, { color: theme.textMuted }]}>Line up the QR code within the frame</Text>
     </View>
   );
 }
 
 export default function QRPayScreen({ navigation }) {
   const { user } = useWallet();
+  const { theme } = useTheme();
   const [activeTab, setActiveTab] = useState('mycode');
-  const ownIdentifiers = [user?.accountNumber, user?.phone].filter(Boolean).map(String);
+  const ownIdentifiers = useMemo(() => [user?.accountNumber, user?.phone].filter(Boolean).map(String), [user?.accountNumber, user?.phone]);
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-          <Ionicons name="arrow-back" size={24} color={colors.textDark} />
+          <Ionicons name="arrow-back" size={24} color={theme.text} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Zanny Code</Text>
+        <Text style={[styles.headerTitle, { color: theme.text }]}>Scan & Pay</Text>
         <View style={{ width: 40 }} />
       </View>
 
-      <View style={styles.tabBar}>
+      <View style={[styles.tabBar, { backgroundColor: theme.surface, borderColor: theme.border }]}>
         <TouchableOpacity
-          style={[styles.tabBtn, activeTab === 'mycode' && styles.tabBtnActive]}
+          style={[styles.tabBtn, activeTab === 'mycode' && styles.tabBtnActive, activeTab === 'mycode' && { backgroundColor: theme.primary }]}
           onPress={() => setActiveTab('mycode')}
         >
-          <Text style={[styles.tabText, activeTab === 'mycode' && styles.tabTextActive]}>My Code</Text>
+          <Text style={[styles.tabText, { color: activeTab === 'mycode' ? '#FFFFFF' : theme.textMuted }, activeTab === 'mycode' && styles.tabTextActive]}>My Code</Text>
         </TouchableOpacity>
         <TouchableOpacity
-          style={[styles.tabBtn, activeTab === 'scan' && styles.tabBtnActive]}
+          style={[styles.tabBtn, activeTab === 'scan' && styles.tabBtnActive, activeTab === 'scan' && { backgroundColor: theme.primary }]}
           onPress={() => setActiveTab('scan')}
         >
-          <Text style={[styles.tabText, activeTab === 'scan' && styles.tabTextActive]}>Scan to Pay</Text>
+          <Text style={[styles.tabText, { color: activeTab === 'scan' ? '#FFFFFF' : theme.textMuted }, activeTab === 'scan' && styles.tabTextActive]}>Scan to Pay</Text>
         </TouchableOpacity>
       </View>
 
       {activeTab === 'mycode' ? (
-        <MyCodeTab user={user} />
+        <MyCodeTab user={user} theme={theme} />
       ) : (
-        <ScanTab navigation={navigation} ownIdentifiers={ownIdentifiers} />
+        <ScanTab navigation={navigation} ownIdentifiers={ownIdentifiers} theme={theme} />
       )}
     </SafeAreaView>
   );

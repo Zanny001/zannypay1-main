@@ -7,7 +7,7 @@ import { formatCurrency, formatDate } from '../utils/format';
 import PressableScale from './PressableScale';
 import { normalizeTransactionStatus, TRANSACTION_STATUS_LABELS } from '../utils/transactionStatus';
 
-export default function TransactionRow({ txn }) {
+export default function TransactionRow({ txn, onPress }) {
   const navigation = useNavigation();
   const { theme } = useTheme();
   
@@ -30,7 +30,10 @@ export default function TransactionRow({ txn }) {
   return (
     <PressableScale
       style={[styles.row, { borderBottomColor: theme.border }]}
-      onPress={() => navigation.navigate('TransactionDetail', { txn })}
+      onPress={onPress || (() => navigation.navigate('TransactionDetail', { txn }))}
+      accessibilityRole="button"
+      accessibilityLabel={`${txn.title || txn.category || 'Transaction'}, ${statusLabel || 'Status unavailable'}, ${formatCurrency(txn.amount)}. View receipt`}
+      accessibilityHint="Opens the full transaction receipt"
       activeScale={0.98}
     >
       <View style={[styles.iconWrap, { backgroundColor: isInvoice ? `${theme.info}20` : isCredit ? `${theme.success}20` : `${theme.primary}20` }]}>
