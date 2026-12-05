@@ -109,7 +109,7 @@ function MainStack() {
   const { theme } = useTheme();
   return (
     <View style={{ flex: 1 }}>
-      <AnnouncementBanner />
+      <AnnouncementBanner authenticated />
       <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="Main" component={MainTabs} />
 
