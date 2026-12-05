@@ -150,7 +150,11 @@ export const apiGet = async (endpoint) => {
     });
     const data = await response.json().catch(() => ({}));
     devLog(`[API GET] Response from ${safeEndpointLabel(endpoint)}:`, redact(data));
-    if (!response.ok) throw new Error(extractErrorMessage(data, 'API GET request failed'));
+    if (!response.ok) {
+      const error = new Error(extractErrorMessage(data, 'API GET request failed'));
+      error.status = response.status;
+      throw error;
+    }
     return data;
   } catch (error) {
     console.error(`[API GET Error] ${safeEndpointLabel(endpoint)}:`, error.message);
