@@ -1,12 +1,13 @@
 import React, { useEffect } from 'react';
 import { NavigationContainer, DefaultTheme, DarkTheme, createNavigationContainerRef } from '@react-navigation/native';
 import * as Notifications from 'expo-notifications';
-import { Platform } from 'react-native';
+import { Platform, View } from 'react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useWallet } from '../context/WalletContext';
 import { useTheme } from '../context/ThemeContext';
 import AnimatedTabBar from '../components/AnimatedTabBar';
+import AnnouncementBanner from '../components/AnnouncementBanner';
 
 import SplashScreen from '../screens/SplashScreen';
 import OnboardingScreen from '../screens/OnboardingScreen';
@@ -107,7 +108,9 @@ function MainTabs() {
 function MainStack() {
   const { theme } = useTheme();
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
+    <View style={{ flex: 1 }}>
+      <AnnouncementBanner authenticated />
+      <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="Main" component={MainTabs} />
 
       {/* Money movement */}
@@ -151,17 +154,21 @@ function MainStack() {
         options={{ presentation: 'card', headerShown: true, title: 'Help & Support', headerTintColor: theme.text, headerStyle: { backgroundColor: theme.background } }}
       />
       <Stack.Screen name="SupportChat" component={SupportChatScreen} options={{ presentation: 'card', animation: 'slide_from_right' }} />
-    </Stack.Navigator>
+      </Stack.Navigator>
+    </View>
   );
 }
 
 function AuthStack() {
   const { user } = useWallet();
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false }} initialRouteName={user ? 'Login' : 'Signup'}>
-      <Stack.Screen name="Login" component={LoginScreen} />
-      <Stack.Screen name="Signup" component={SignupScreen} />
-    </Stack.Navigator>
+    <View style={{ flex: 1 }}>
+      <AnnouncementBanner />
+      <Stack.Navigator screenOptions={{ headerShown: false }} initialRouteName={user ? 'Login' : 'Signup'}>
+        <Stack.Screen name="Login" component={LoginScreen} />
+        <Stack.Screen name="Signup" component={SignupScreen} />
+      </Stack.Navigator>
+    </View>
   );
 }
 
@@ -193,7 +200,14 @@ export default function AppNavigator() {
   }, [isAuthenticated]);
 
   if (loading) return <SplashScreen />;
-  if (!onboarded) return <OnboardingScreen />;
+  if (!onboarded) {
+    return (
+      <View style={{ flex: 1 }}>
+        <AnnouncementBanner />
+        <OnboardingScreen />
+      </View>
+    );
+  }
 
   const navTheme = scheme === 'dark' ? DarkTheme : DefaultTheme;
 

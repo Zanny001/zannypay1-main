@@ -201,7 +201,10 @@ const apiWrite = async (method, endpoint, payload, fallbackConfig, isRetry) => {
     ) {
       const canPersistForRetry =
         Platform.OS !== 'web' &&
-        !isRetry && !NEVER_QUEUE_FINANCIAL_ENDPOINTS.has(endpoint) && !NEVER_QUEUE_SENSITIVE_ENDPOINTS.has(endpoint);
+        !isRetry &&
+        !endpoint.startsWith('/announcements/') &&
+        !NEVER_QUEUE_FINANCIAL_ENDPOINTS.has(endpoint) &&
+        !NEVER_QUEUE_SENSITIVE_ENDPOINTS.has(endpoint);
       if (canPersistForRetry) {
         await SyncEngine.enqueue(`${method}_RETRY`, {
           method,
