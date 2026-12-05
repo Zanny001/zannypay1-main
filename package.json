@@ -47,7 +47,9 @@
     "babel-preset-expo": "~54.0.10",
     "expo-contacts": "~15.0.11",
     "react-dom": "19.1.0",
-    "react-native-web": "~0.21.0"
+    "react-native-web": "~0.21.0",
+    "@react-native-masked-view/masked-view": "0.3.2",
+    "expo-asset": "~12.0.14"
   },
   "devDependencies": {
     "@babel/core": "^7.20.0",
