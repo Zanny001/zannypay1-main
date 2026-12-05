@@ -68,7 +68,7 @@ export default function HistoryScreen({ navigation }) {
             </View>
             <Text style={[styles.summaryLabel, { color: theme.textMuted }]}>Money in</Text>
           </View>
-          <Text style={[styles.summaryValue, { color: theme.text }]}>{formatCurrency(totals.in)}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.62} style={[styles.summaryValue, { color: theme.text }]}>{formatCurrency(totals.in)}</Text>
         </View>
         <View style={[styles.summaryCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <View style={styles.summaryTop}>
@@ -77,16 +77,16 @@ export default function HistoryScreen({ navigation }) {
             </View>
             <Text style={[styles.summaryLabel, { color: theme.textMuted }]}>Money out</Text>
           </View>
-          <Text style={[styles.summaryValue, { color: theme.text }]}>{formatCurrency(totals.out)}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.62} style={[styles.summaryValue, { color: theme.text }]}>{formatCurrency(totals.out)}</Text>
         </View>
         <View style={[styles.summaryCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <View style={styles.summaryTop}>
             <View style={[styles.summaryIcon, { backgroundColor: theme.surfaceAlt }]}>
               <Ionicons name="time-outline" size={17} color={theme.warning} />
             </View>
-            <Text style={[styles.summaryLabel, { color: theme.textMuted }]}>Pending · {totals.pendingCount}</Text>
+            <Text numberOfLines={1} style={[styles.summaryLabel, { color: theme.textMuted }]}>Pending · {totals.pendingCount}</Text>
           </View>
-          <Text style={[styles.summaryValue, { color: theme.text }]}>{formatCurrency(totals.pending)}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.62} style={[styles.summaryValue, { color: theme.text }]}>{formatCurrency(totals.pending)}</Text>
         </View>
       </View>
 
@@ -215,12 +215,12 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, marginBottom: 10 },
   backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'center', borderRadius: 20 },
   title: { fontSize: 20, fontWeight: '800' },
-  summaryCards: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 20, marginBottom: 14, gap: 8 },
-  summaryCard: { flexGrow: 1, flexBasis: 0, minWidth: 94, borderWidth: 1, borderRadius: 15, padding: 11 },
+  summaryCards: { flexDirection: 'row', flexWrap: 'nowrap', paddingHorizontal: 20, marginBottom: 14, gap: 8 },
+  summaryCard: { flex: 1, minWidth: 0, borderWidth: 1, borderRadius: 15, padding: 9 },
   summaryTop: { flexDirection: 'row', alignItems: 'center', gap: 7, marginBottom: 9 },
   summaryIcon: { width: 27, height: 27, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   summaryLabel: { flexShrink: 1, fontSize: 10, fontWeight: '700' },
-  summaryValue: { fontSize: 13, fontWeight: '800', letterSpacing: -0.2 },
+  summaryValue: { flexShrink: 1, fontSize: 13, fontWeight: '800', letterSpacing: -0.2 },
   searchContainer: { minHeight: 48, marginHorizontal: 20, marginBottom: 12, paddingHorizontal: 14, borderWidth: 1, borderRadius: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
   searchInput: { flex: 1, minWidth: 0, fontSize: 13, paddingVertical: 10 },
   filtersPanel: { paddingBottom: 2 },
