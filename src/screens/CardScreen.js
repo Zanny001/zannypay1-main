@@ -418,7 +418,8 @@ export default function CardScreen({ navigation }) {
             showsHorizontalScrollIndicator={false}
             onScroll={handleScroll}
             scrollEventThrottle={16}
-            contentContainerStyle={{ paddingRight: CARD_SPACING }}
+            style={styles.cardCarousel}
+            contentContainerStyle={styles.cardCarouselContent}
           >
             {(cards || []).map((card, i) => (
               <View key={card.id} style={{ marginRight: CARD_SPACING }}>
@@ -613,6 +614,15 @@ const styles = StyleSheet.create({
 
   securityBanner: { flexDirection: 'row', alignItems: 'center', gap: 9, padding: 12, borderRadius: 12, marginBottom: 16 },
   securityBannerText: { flex: 1, fontSize: 11, lineHeight: 16, fontWeight: '600' },
+  cardCarousel: {
+    width: '100%',
+    marginHorizontal: -20,
+    overflow: 'visible',
+  },
+  cardCarouselContent: {
+    paddingHorizontal: 20,
+    paddingRight: 34,
+  },
 
   creditCard: {
     width: CARD_WIDTH, height: CARD_HEIGHT, borderRadius: 20, padding: 22,
@@ -672,9 +682,37 @@ const styles = StyleSheet.create({
   limitLabel: { fontSize: 12, fontWeight: '600' },
   limitValue: { fontSize: 12, fontWeight: '700' },
 
-  servicesGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  serviceItem: { width: '48%', minHeight: 54, flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 10, paddingHorizontal: 10, borderRadius: 12, borderWidth: 1, borderColor: '#1B3B57' },
-  serviceLabel: { flex: 1, minWidth: 0, fontSize: 12.5, lineHeight: 17, fontWeight: '700', flexShrink: 1 },
+  servicesGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    rowGap: 10,
+    columnGap: 10,
+    width: '100%',
+  },
+  serviceItem: {
+    flexBasis: '47%',
+    flexGrow: 1,
+    flexShrink: 0,
+    minWidth: 112,
+    minHeight: 64,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  serviceLabel: {
+    flex: 1,
+    minWidth: 0,
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: '700',
+    flexShrink: 1,
+    flexWrap: 'wrap',
+  },
 
   emptyActivityText: { fontSize: 13, textAlign: 'center', paddingVertical: 20 },
 
