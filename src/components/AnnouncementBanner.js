@@ -56,13 +56,14 @@ export default function AnnouncementBanner() {
     if (!announcement || announcement.isForcedUpdate || busy) return;
     setBusy(true);
     try {
-      await apiPost(`/announcements/${encodeURIComponent(announcement.id)}/dismiss`, {});
+      await apiPost(`/announcements/${encodeURIComponent(announcement.id)}/dismiss`, { appVersion: APP_VERSION });
     } catch {
       // Hide for this session even if the dismissal request cannot be saved.
     } finally {
       setAnnouncement(null);
       setBusy(false);
     }
+    refresh();
   };
 
   const openAction = async () => {
