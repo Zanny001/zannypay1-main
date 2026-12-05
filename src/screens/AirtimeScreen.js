@@ -41,6 +41,7 @@ export default function AirtimeScreen({ navigation, route }) {
   const [statusLoading, setStatusLoading] = useState(false);
   const [purchaseResult, setPurchaseResult] = useState(null);
   const [purchaseEnabled, setPurchaseEnabled] = useState(false);
+  const [purchaseEnvironment, setPurchaseEnvironment] = useState('checking');
   const [purchaseGateLoading, setPurchaseGateLoading] = useState(true);
 
   useEffect(() => {
@@ -48,6 +49,7 @@ export default function AirtimeScreen({ navigation, route }) {
     fetchVtpassBillStatus().then((result) => {
       if (!alive) return;
       setPurchaseEnabled(result.ok && result.enabled === true);
+      setPurchaseEnvironment(result.ok ? (result.environment || 'unknown') : 'unavailable');
       setPurchaseGateLoading(false);
     });
     return () => { alive = false; };
@@ -246,7 +248,7 @@ export default function AirtimeScreen({ navigation, route }) {
           name: contact.name || 'Unnamed contact',
           number: contact.phoneNumbers.find((item) => item.number)?.number,
         })));
-      alert('Contacts loaded', 'Select a contact in your phone contacts or enter the recipient number manually. Wallet purchases remain disabled.', null, { type: 'info' });
+      alert('Contacts loaded', 'Select a contact from your contacts or enter the recipient number manually. You can review the recipient and payment status before confirming any purchase.', null, { type: 'info' });
     } catch (error) {
       alert('Unable to open contacts', 'You can still enter the recipient phone number manually.', null, { type: 'error' });
     } finally {
@@ -312,9 +314,9 @@ export default function AirtimeScreen({ navigation, route }) {
         <View style={[styles.notice, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <Ionicons name="shield-checkmark-outline" size={21} color={theme.primary} />
           <View style={{ flex: 1 }}>
-            <Text style={[styles.noticeTitle, { color: theme.text }]}>Live VTpass catalogue · sandbox only</Text>
+            <Text style={[styles.noticeTitle, { color: theme.text }]}>VTpass catalogue · {purchaseEnvironment} mode</Text>
             <Text style={[styles.noticeText, { color: theme.textMuted }]}>
-              Plans and airtime limits are loaded from the authenticated backend. Wallet purchases are disabled until sandbox fulfilment and reconciliation are verified.
+              {purchaseEnabled ? 'Provider catalogue and wallet purchase availability are confirmed by ZannyPay. Pending purchases stay protected until the provider confirms the final outcome.' : 'Plans and airtime limits are loaded from the authenticated backend. Wallet purchases remain paused while sandbox fulfilment and reconciliation checks are completed.'}
             </Text>
           </View>
         </View>
@@ -610,7 +612,7 @@ const styles = StyleSheet.create({
   statusButtonText: { fontSize: 12, fontWeight: '800' },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.58)', alignItems: 'center', justifyContent: 'center', padding: 24 },
   pinModalCard: { width: '100%', maxWidth: 420, borderRadius: 22, padding: 24, alignItems: 'stretch' },
-  pinModalIcon: { width: 48, height: 48, borderRadius: 24, alignSelf: 'center', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(16,185,129,0.12)', marginBottom: 12 },
+  pinModalIcon: { width: 48, height: 48, borderRadius: 24, alignSelf: 'center', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(34,184,230,0.12)', marginBottom: 12 },
   pinModalTitle: { fontSize: 18, fontWeight: '800', textAlign: 'center' },
   pinModalSubtitle: { fontSize: 13, lineHeight: 20, textAlign: 'center', marginTop: 8 },
   pinInput: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 14, fontSize: 20, fontWeight: '700', textAlign: 'center', letterSpacing: 8, marginTop: 20 },
