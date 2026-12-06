@@ -170,7 +170,7 @@ export const apiGet = async (endpoint) => {
     }
     return data;
   } catch (error) {
-    console.error('[ZannyPay API fault]', JSON.stringify({ screen: activeDiagnosticScreen, endpoint: safeEndpointLabel(endpoint), status: error.status || null, requestId: error.requestId || headers?.['x-request-id'] || null, message: error.message, timestamp: new Date().toISOString() }));
+    console.error('[ZannyPay API fault]', JSON.stringify({ screen: activeDiagnosticScreen, endpoint: safeEndpointLabel(endpoint), status: error.status || null, requestId: error.requestId || null, message: error.message, timestamp: new Date().toISOString() }));
     throw error;
   }
 };
