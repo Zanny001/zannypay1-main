@@ -40,6 +40,10 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
     return () => animation.stop();
   }, [opacity, translateY, reduceMotion]);
 
+  useEffect(() => {
+    onTrack?.(campaign.id, 'IMPRESSION');
+  }, [campaign.id, onTrack]);
+
   const openAction = async () => {
     if (!actionUrl) return;
     onTrack?.(campaign.id, 'CLICK');
@@ -85,6 +89,22 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
         )}
       </View>
       {asset?.url ? <Image source={{ uri: asset.url }} resizeMode="cover" style={styles.asset} /> : null}
+      {campaign?.assets?.some((item) => item.kind === 'video') ? (
+        <TouchableOpacity
+          accessibilityRole="button"
+          onPress={async () => {
+            const videoUrl = safeHttpsUrl(campaign.assets.find((item) => item.kind === 'video')?.url);
+            if (videoUrl) {
+              onTrack?.(campaign.id, 'VIDEO_START');
+              try { await Linking.openURL(videoUrl); } catch { /* Video destinations are optional. */ }
+            }
+          }}
+          style={styles.videoButton}
+        >
+          <Ionicons name="play-circle" size={17} color="#D9F5FF" />
+          <Text style={styles.videoText}>Watch campaign video</Text>
+        </TouchableOpacity>
+      ) : null}
       {!!campaign.summary && <Text style={[styles.summary, style === 'MINIMAL' && { color: theme.textMuted }]}>{campaign.summary}</Text>}
       {!!campaign.body && style !== 'MINIMAL' && <Text numberOfLines={3} style={styles.body}>{campaign.body}</Text>}
       <View style={styles.footer}>
@@ -123,6 +143,8 @@ const styles = StyleSheet.create({
   title: { color: '#FFFFFF', fontSize: 15, fontWeight: '800', marginTop: 2 },
   close: { width: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.10)' },
   asset: { width: '100%', height: 112, borderRadius: 12, marginTop: 12, backgroundColor: 'rgba(255,255,255,0.08)' },
+  videoButton: { flexDirection: 'row', alignItems: 'center', gap: 7, alignSelf: 'flex-start', marginTop: 10, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 9, backgroundColor: 'rgba(255,255,255,0.10)' },
+  videoText: { color: '#D9F5FF', fontSize: 10, fontWeight: '700' },
   summary: { color: '#D5EAF7', fontSize: 12, lineHeight: 17, marginTop: 10 },
   body: { color: '#B8D1E5', fontSize: 11, lineHeight: 16, marginTop: 6 },
   footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12 },
