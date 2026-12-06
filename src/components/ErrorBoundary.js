@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, SafeAreaView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../theme/colors';
 import GradientButton from './GradientButton';
+import { recordClientFault } from '../services/apiClient';
 
 // Catches render-time errors anywhere below it in the tree so a bug in one
 // screen shows a recoverable error state instead of a blank/crashed app.
@@ -17,7 +18,7 @@ export default class ErrorBoundary extends React.Component {
   }
 
   componentDidCatch(error, info) {
-    console.error('[ErrorBoundary] Caught render error:', error, info);
+    recordClientFault(error, info?.componentStack || '');
   }
 
   handleReset = () => {
