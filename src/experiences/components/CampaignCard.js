@@ -6,6 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import CampaignVideoModal from './CampaignVideoModal';
+import CampaignBottomSheet from './CampaignBottomSheet';
 import { useReduceMotion, duration, easing, haptic } from '../../theme/motion';
 
 function safeHttpsUrl(value) {
@@ -31,6 +32,7 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
   const cinematicGlow = useRef(new Animated.Value(0)).current;
   const [immersiveVisible, setImmersiveVisible] = useState(false);
   const [videoVisible, setVideoVisible] = useState(false);
+  const [bottomSheetVisible, setBottomSheetVisible] = useState(false);
   const [isExiting, setIsExiting] = useState(false);
   const [assetFailed, setAssetFailed] = useState(false);
   const style = campaign?.style || 'BALANCED';
@@ -109,6 +111,16 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
     setVideoVisible(false);
   };
 
+  const openBottomSheet = () => {
+    haptic.light();
+    setBottomSheetVisible(true);
+  };
+
+  const closeBottomSheet = () => {
+    haptic.light();
+    setBottomSheetVisible(false);
+  };
+
   const openVideo = () => {
     haptic.light();
     if (!videoUrl) {
@@ -145,6 +157,98 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
           <Ionicons name="close" size={12} color="#FFFFFF" />
         </TouchableOpacity>
       </View>
+    );
+  }
+
+  if (campaign.presentation === 'BANNER') {
+    return (
+      <Animated.View style={[styles.animated, { opacity, transform: [{ translateY }] }]}>
+        <LinearGradient
+          colors={style === 'MINIMAL' ? [theme.surface, theme.surface] : ['#06194A', '#0A2D69', '#075078']}
+          start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+          style={[styles.card, styles.bannerCard, style === 'MINIMAL' && { borderColor: theme.border }]}
+        >
+          <View style={styles.bannerCopy}>
+            <Text style={[styles.eyebrow, style === 'MINIMAL' && { color: theme.primary }]}>
+              {String(campaign.kind || 'PROMOTION').replaceAll('_', ' ')} · {campaign.channel === 'APPROVED_BUSINESS' ? 'APPROVED BUSINESS' : 'ZANNYPAY'}
+            </Text>
+            <Text numberOfLines={2} style={[styles.title, style === 'MINIMAL' && { color: theme.text }]}>{campaign.title}</Text>
+            {!!campaign.summary && <Text numberOfLines={2} style={[styles.summary, styles.bannerSummary, style === 'MINIMAL' && { color: theme.textMuted }]}>{campaign.summary}</Text>}
+            {actionUrl && campaign.actionLabel ? (
+              <TouchableOpacity accessibilityRole="button" onPress={openAction} style={styles.bannerAction}>
+                <Text style={styles.actionText}>{campaign.actionLabel}</Text>
+                <Ionicons name="arrow-forward" size={13} color="#06194A" />
+              </TouchableOpacity>
+            ) : null}
+          </View>
+          {videoAsset ? (
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={`Play video: ${campaign.title}`}
+              onPress={openVideo}
+              style={styles.bannerMedia}
+            >
+              {asset?.url && !assetFailed ? <Image source={{ uri: asset.url }} resizeMode="cover" style={StyleSheet.absoluteFill} onError={() => { setAssetFailed(true); onTrack?.(campaign.id, 'ASSET_ERROR'); }} /> : <Ionicons name="film-outline" size={24} color="#9BC6E6" />}
+              <View style={styles.bannerPlay}><Ionicons name="play" size={17} color="#06194A" /></View>
+            </TouchableOpacity>
+          ) : asset?.url && !assetFailed ? (
+            <Image source={{ uri: asset.url }} resizeMode="cover" style={styles.bannerMedia} onError={() => { setAssetFailed(true); onTrack?.(campaign.id, 'ASSET_ERROR'); }} />
+          ) : (
+            <View style={[styles.bannerMedia, styles.bannerFallback]}><Ionicons name="sparkles" size={23} color="#8BE5FF" /></View>
+          )}
+          {(campaign.dismissible !== false) && (
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Dismiss promotion" onPress={dismissCampaign} style={styles.bannerClose}>
+              <Ionicons name="close" size={16} color={style === 'MINIMAL' ? theme.textMuted : '#D9F5FF'} />
+            </TouchableOpacity>
+          )}
+        </LinearGradient>
+        {videoVisible ? <CampaignVideoModal uri={videoUrl} title={campaign.title} onClose={closeVideo} onTrack={(type) => onTrack?.(campaign.id, type)} /> : null}
+      </Animated.View>
+    );
+  }
+
+  if (campaign.presentation === 'BOTTOM_SHEET') {
+    return (
+      <Animated.View style={[styles.animated, { opacity, transform: [{ translateY }] }]}>
+        <LinearGradient
+          colors={style === 'MINIMAL' ? [theme.surface, theme.surface] : ['#06194A', '#0A2D69', '#075078']}
+          start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+          style={[styles.card, styles.bottomSheetTrigger, style === 'MINIMAL' && { borderColor: theme.border }]}
+        >
+          <View style={styles.bottomSheetCopy}>
+            <Text style={[styles.eyebrow, style === 'MINIMAL' && { color: theme.primary }]}>
+              {String(campaign.kind || 'PROMOTION').replaceAll('_', ' ')} · {campaign.channel === 'APPROVED_BUSINESS' ? 'APPROVED BUSINESS' : 'ZANNYPAY'}
+            </Text>
+            <Text numberOfLines={2} style={[styles.title, style === 'MINIMAL' && { color: theme.text }]}>{campaign.title}</Text>
+            {!!campaign.summary && <Text numberOfLines={2} style={[styles.summary, style === 'MINIMAL' && { color: theme.textMuted }]}>{campaign.summary}</Text>}
+            <TouchableOpacity accessibilityRole="button" onPress={openBottomSheet} style={styles.bottomSheetAction}>
+              <Text style={styles.actionText}>View details</Text>
+              <Ionicons name="chevron-up" size={14} color="#06194A" />
+            </TouchableOpacity>
+          </View>
+          {asset?.url && !assetFailed ? (
+            <Image source={{ uri: asset.url }} resizeMode="cover" style={styles.bottomSheetThumb} onError={() => { setAssetFailed(true); onTrack?.(campaign.id, 'ASSET_ERROR'); }} />
+          ) : (
+            <View style={[styles.bottomSheetThumb, styles.bannerFallback]}><Ionicons name="sparkles" size={22} color="#8BE5FF" /></View>
+          )}
+          {campaign.dismissible !== false ? (
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Dismiss promotion" onPress={dismissCampaign} style={styles.bannerClose}>
+              <Ionicons name="close" size={16} color={style === 'MINIMAL' ? theme.textMuted : '#D9F5FF'} />
+            </TouchableOpacity>
+          ) : null}
+        </LinearGradient>
+        <CampaignBottomSheet
+          visible={bottomSheetVisible}
+          campaign={campaign}
+          asset={asset}
+          assetFailed={assetFailed}
+          videoUrl={videoUrl}
+          actionUrl={actionUrl}
+          onClose={closeBottomSheet}
+          onTrack={(type) => onTrack?.(campaign.id, type)}
+          onAssetError={() => { setAssetFailed(true); onTrack?.(campaign.id, 'ASSET_ERROR'); }}
+        />
+      </Animated.View>
     );
   }
 
@@ -292,6 +396,18 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
 const styles = StyleSheet.create({
   animated: { width: '100%' },
   card: { borderRadius: 18, padding: 14, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(34,184,230,0.24)' },
+  bannerCard: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12 },
+  bannerCopy: { flex: 1, minWidth: 0 },
+  bannerSummary: { marginTop: 5 },
+  bannerMedia: { width: 82, height: 78, borderRadius: 12, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.10)', alignItems: 'center', justifyContent: 'center' },
+  bannerFallback: { borderWidth: 1, borderColor: 'rgba(34,184,230,0.25)' },
+  bannerPlay: { position: 'absolute', width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: '#22B8E6' },
+  bannerAction: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 5, borderRadius: 9, paddingHorizontal: 10, paddingVertical: 7, marginTop: 8, backgroundColor: '#22B8E6' },
+  bannerClose: { position: 'absolute', top: 7, right: 7, width: 26, height: 26, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.12)' },
+  bottomSheetTrigger: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12 },
+  bottomSheetCopy: { flex: 1, minWidth: 0 },
+  bottomSheetAction: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 5, borderRadius: 9, paddingHorizontal: 10, paddingVertical: 7, marginTop: 8, backgroundColor: '#22B8E6' },
+  bottomSheetThumb: { width: 72, height: 72, borderRadius: 12, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.10)' },
   floatingCard: { padding: 12, shadowColor: '#06194A', shadowOpacity: 0.24, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 10 },
   cinematicCard: { borderColor: 'rgba(34,184,230,0.45)' },
   cinematicGlow: { position: 'absolute', top: -72, right: -46, width: 210, height: 210, borderRadius: 105, backgroundColor: '#22B8E6' },
