@@ -186,24 +186,6 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
           <Text style={styles.immersiveButtonText}>Open experience</Text>
         </TouchableOpacity>
       ) : null}
-      {!floating && campaign?.assets?.some((item) => item.kind === 'video') ? (
-        <TouchableOpacity
-          accessibilityRole="button"
-          onPress={async () => {
-            const videoUrl = safeHttpsUrl(campaign.assets.find((item) => item.kind === 'video')?.url);
-            if (videoUrl) {
-              try {
-                await Linking.openURL(videoUrl);
-                onTrack?.(campaign.id, 'VIDEO_START');
-              } catch { onTrack?.(campaign.id, 'ACTION_ERROR'); }
-            }
-          }}
-          style={styles.videoButton}
-        >
-          <Ionicons name="play-circle" size={17} color="#D9F5FF" />
-          <Text style={styles.videoText}>Watch campaign video</Text>
-        </TouchableOpacity>
-      ) : null}
       {!!campaign.summary && <Text numberOfLines={floating ? 2 : undefined} style={[styles.summary, style === 'MINIMAL' && { color: theme.textMuted }]}>{campaign.summary}</Text>}
       {!!campaign.body && !floating && style !== 'MINIMAL' && <Text numberOfLines={3} style={styles.body}>{campaign.body}</Text>}
       <View style={styles.footer}>
