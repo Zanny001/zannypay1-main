@@ -17,6 +17,8 @@ import Skeleton from '../components/Skeleton';
 import AnimatedNumber from '../components/AnimatedNumber';
 import PressableScale from '../components/PressableScale';
 import { normalizeTransactionStatus, TRANSACTION_STATUS_LABELS } from '../utils/transactionStatus';
+import CampaignSlot from '../experiences/components/CampaignSlot';
+import FloatingCampaignOverlay from '../experiences/components/FloatingCampaignOverlay';
 
 // Tier 1 — big, labeled cards for the highest-frequency money-movement
 // actions. Continuation request: competitor home screens (OPay, PalmPay)
@@ -242,6 +244,8 @@ export default function DashboardScreen({ navigation }) {
           </View>
         </View>
 
+        {!isFocusMode && <CampaignSlot pageKey="HOME" slotKey="HOME_INLINE" />}
+
         {user?.isFrozen && (
           <View style={[styles.frozenBanner, { backgroundColor: `${theme.danger}18` }]}>
             <Ionicons name="lock-closed" size={18} color={theme.danger} />
@@ -430,6 +434,7 @@ export default function DashboardScreen({ navigation }) {
         </View>
         <View style={{ height: 40 }} />
       </ScrollView>
+      <FloatingCampaignOverlay pageKey="HOME" slotKey="HOME_FLOATING" visible={!isFocusMode} />
 
       {/* FUND MODAL */}
       <FundModal visible={fundModalVisible} onClose={() => setFundModalVisible(false)} />
