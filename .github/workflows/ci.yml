@@ -1,5 +1,5 @@
 name: Mobile CI
-# Validate the completed campaign, floating experience and marketplace mobile implementation on push; no deployment job.
+# Final validation of all Experiences Studio mobile screens and interactions; tests and export only.
 
 on:
   pull_request:
