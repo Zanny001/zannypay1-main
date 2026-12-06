@@ -53,14 +53,24 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
 
   if (minimized) {
     return (
-      <TouchableOpacity
-        accessibilityRole="button"
-        accessibilityLabel={`Restore campaign: ${campaign.title}`}
-        onPress={onMinimize}
-        style={styles.minimized}
-      >
-        <Ionicons name="sparkles" size={18} color="#06194A" />
-      </TouchableOpacity>
+      <View style={styles.minimizedWrap}>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={`Restore campaign: ${campaign.title}`}
+          onPress={onMinimize}
+          style={styles.minimized}
+        >
+          <Ionicons name="sparkles" size={18} color="#06194A" />
+        </TouchableOpacity>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Dismiss minimized campaign"
+          onPress={() => onDismiss?.(campaign.id)}
+          style={styles.minimizedClose}
+        >
+          <Ionicons name="close" size={12} color="#FFFFFF" />
+        </TouchableOpacity>
+      </View>
     );
   }
 
@@ -83,7 +93,7 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
           <Text style={[styles.eyebrow, style === 'MINIMAL' && { color: theme.primary }]}>{String(campaign.kind || 'PROMOTION').replaceAll('_', ' ')} · {campaign.channel === 'APPROVED_BUSINESS' ? 'APPROVED BUSINESS' : 'ZANNYPAY'}</Text>
           <Text numberOfLines={2} style={[styles.title, style === 'MINIMAL' && { color: theme.text }]}>{campaign.title}</Text>
         </View>
-        {campaign.dismissible !== false && (
+        {(floating || campaign.dismissible !== false) && (
           <TouchableOpacity accessibilityRole="button" accessibilityLabel="Dismiss promotion" onPress={() => onDismiss?.(campaign.id)} style={styles.close}>
             <Ionicons name="close" size={18} color={style === 'MINIMAL' ? theme.textMuted : '#D9F5FF'} />
           </TouchableOpacity>
@@ -201,5 +211,7 @@ const styles = StyleSheet.create({
   action: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 9, paddingHorizontal: 11, paddingVertical: 8, backgroundColor: '#22B8E6' },
   actionText: { color: '#06194A', fontSize: 10, fontWeight: '800' },
   minimize: { position: 'absolute', top: 14, right: 48, width: 30, height: 30, alignItems: 'center', justifyContent: 'center' },
+  minimizedWrap: { width: 54, height: 54, position: 'relative' },
+  minimizedClose: { position: 'absolute', top: -2, right: -2, width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: '#06194A', borderWidth: 1, borderColor: '#D9F5FF' },
   minimized: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: '#22B8E6', borderWidth: 2, borderColor: '#D9F5FF', shadowColor: '#06194A', shadowOpacity: 0.2, shadowRadius: 10, elevation: 8 },
 });
