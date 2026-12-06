@@ -34,11 +34,13 @@ export default function MarketplaceScreen({ navigation }) {
   }, []);
 
   useFocusEffect(useCallback(() => {
-    let active = true;
     setLoading(true);
     load().catch(() => {});
-    return () => { active = false; };
   }, [load]));
+
+  const track = useCallback((id, type) => {
+    void trackCampaignInteraction(id, type, 'MARKETPLACE/BUSINESS');
+  }, []);
 
   const refresh = () => {
     setRefreshing(true);
@@ -96,7 +98,7 @@ export default function MarketplaceScreen({ navigation }) {
               <View key={campaign.id} style={{ marginTop: 12 }}>
                 <CampaignCard
                   campaign={{ ...campaign, channel: 'APPROVED_BUSINESS', dismissible: false }}
-                  onTrack={(id, type) => { void trackCampaignInteraction(id, type, 'MARKETPLACE/BUSINESS'); }}
+                  onTrack={track}
                 />
               </View>
             ))}
