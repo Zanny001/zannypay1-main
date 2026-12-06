@@ -6,7 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import CampaignVideoModal from './CampaignVideoModal';
-import { useReduceMotion, duration, easing } from '../../theme/motion';
+import { useReduceMotion, duration, easing, haptic } from '../../theme/motion';
 
 function safeHttpsUrl(value) {
   if (typeof value !== 'string') return null;
@@ -71,7 +71,33 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
     onTrack?.(campaign.id, 'IMPRESSION');
   }, [campaign.id, onTrack]);
 
+  const dismissCampaign = () => {
+    haptic.light();
+    onDismiss?.(campaign.id);
+  };
+
+  const minimizeCampaign = () => {
+    haptic.light();
+    onMinimize?.();
+  };
+
+  const openImmersive = () => {
+    haptic.light();
+    setImmersiveVisible(true);
+  };
+
+  const closeImmersive = () => {
+    haptic.light();
+    setImmersiveVisible(false);
+  };
+
+  const closeVideo = () => {
+    haptic.light();
+    setVideoVisible(false);
+  };
+
   const openVideo = () => {
+    haptic.light();
     if (!videoUrl) {
       onTrack?.(campaign.id, 'ASSET_ERROR');
       return;
@@ -81,6 +107,7 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
 
   const openAction = async () => {
     if (!actionUrl) return;
+    haptic.light();
     onTrack?.(campaign.id, 'CLICK');
     try { await Linking.openURL(actionUrl); } catch { onTrack?.(campaign.id, 'ACTION_ERROR'); }
   };
@@ -91,7 +118,7 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
         <TouchableOpacity
           accessibilityRole="button"
           accessibilityLabel={`Restore campaign: ${campaign.title}`}
-          onPress={onMinimize}
+          onPress={minimizeCampaign}
           style={styles.minimized}
         >
           <Ionicons name="sparkles" size={18} color="#06194A" />
@@ -99,7 +126,7 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
         <TouchableOpacity
           accessibilityRole="button"
           accessibilityLabel="Dismiss minimized campaign"
-          onPress={() => onDismiss?.(campaign.id)}
+          onPress={dismissCampaign}
           style={styles.minimizedClose}
         >
           <Ionicons name="close" size={12} color="#FFFFFF" />
@@ -140,7 +167,7 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
           <Text numberOfLines={2} style={[styles.title, style === 'MINIMAL' && { color: theme.text }]}>{campaign.title}</Text>
         </View>
         {(floating || campaign.dismissible !== false) && (
-          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Dismiss promotion" onPress={() => onDismiss?.(campaign.id)} style={styles.close}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Dismiss promotion" onPress={dismissCampaign} style={styles.close}>
             <Ionicons name="close" size={18} color={style === 'MINIMAL' ? theme.textMuted : '#D9F5FF'} />
           </TouchableOpacity>
         )}
@@ -149,7 +176,7 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
         <TouchableOpacity
           accessibilityRole="button"
           accessibilityLabel={`Play video: ${campaign.title}`}
-          onPress={() => { void openVideo(); }}
+          onPress={openVideo}
           activeOpacity={0.88}
           style={[styles.videoPreview, floating && styles.floatingAsset]}
         >
@@ -182,7 +209,7 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
         </View>
       ) : null}
       {campaign.presentation === 'IMMERSIVE' ? (
-        <TouchableOpacity accessibilityRole="button" onPress={() => setImmersiveVisible(true)} style={styles.immersiveButton}>
+        <TouchableOpacity accessibilityRole="button" onPress={openImmersive} style={styles.immersiveButton}>
           <Ionicons name="expand-outline" size={14} color="#06194A" />
           <Text style={styles.immersiveButtonText}>Open experience</Text>
         </TouchableOpacity>
@@ -199,7 +226,7 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
         ) : null}
       </View>
       {floating && campaign.minimizeAllowed && (
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Minimize promotion" onPress={onMinimize} style={styles.minimize}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Minimize promotion" onPress={minimizeCampaign} style={styles.minimize}>
           <Ionicons name="remove" size={16} color="#D9F5FF" />
         </TouchableOpacity>
       )}
@@ -218,7 +245,7 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
         <LinearGradient colors={['#06194A', '#0A2D69', '#075078']} style={styles.immersiveRoot}>
           <View style={styles.immersiveHeader}>
             <Text style={styles.immersiveEyebrow}>ZANNYPAY EXPERIENCE</Text>
-            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close immersive campaign" onPress={() => setImmersiveVisible(false)} style={styles.immersiveClose}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close immersive campaign" onPress={closeImmersive} style={styles.immersiveClose}>
               <Ionicons name="close" size={22} color="#FFFFFF" />
             </TouchableOpacity>
           </View>
@@ -241,7 +268,7 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
         <CampaignVideoModal
           uri={videoUrl}
           title={campaign.title}
-          onClose={() => setVideoVisible(false)}
+          onClose={closeVideo}
           onTrack={(type) => onTrack?.(campaign.id, type)}
         />
       ) : null}
