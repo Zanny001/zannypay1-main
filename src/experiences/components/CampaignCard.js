@@ -32,6 +32,8 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
   const [assetFailed, setAssetFailed] = useState(false);
   const style = campaign?.style || 'BALANCED';
   const asset = campaign?.assets?.find((item) => item.kind === 'image' || item.kind === 'thumbnail');
+  const videoAsset = campaign?.assets?.find((item) => item.kind === 'video');
+  const videoUrl = safeHttpsUrl(videoAsset?.url);
   const actionUrl = safeHttpsUrl(campaign?.actionUrl);
 
   useEffect(() => { setAssetFailed(false); }, [asset?.url]);
@@ -66,6 +68,15 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
   useEffect(() => {
     onTrack?.(campaign.id, 'IMPRESSION');
   }, [campaign.id, onTrack]);
+
+  const openVideo = async () => {
+    if (!videoUrl) {
+      onTrack?.(campaign.id, 'ASSET_ERROR');
+      return;
+    }
+    onTrack?.(campaign.id, 'VIDEO_START');
+    try { await Linking.openURL(videoUrl); } catch { onTrack?.(campaign.id, 'ACTION_ERROR'); }
+  };
 
   const openAction = async () => {
     if (!actionUrl) return;
@@ -133,7 +144,30 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
           </TouchableOpacity>
         )}
       </View>
-      {asset?.url && !assetFailed ? (
+      {videoAsset ? (
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={`Play video: ${campaign.title}`}
+          onPress={() => { void openVideo(); }}
+          activeOpacity={0.88}
+          style={[styles.videoPreview, floating && styles.floatingAsset]}
+        >
+          {asset?.url && !assetFailed ? (
+            <Image
+              source={{ uri: asset.url }}
+              resizeMode="cover"
+              style={StyleSheet.absoluteFill}
+              onError={() => { setAssetFailed(true); onTrack?.(campaign.id, 'ASSET_ERROR'); }}
+            />
+          ) : (
+            <View style={styles.videoFallback}>
+              <Ionicons name="film-outline" size={25} color="#9BC6E6" />
+              <Text style={styles.assetFallbackText}>Campaign video</Text>
+            </View>
+          )}
+          <View style={styles.videoPlay}><Ionicons name="play" size={22} color="#06194A" /></View>
+        </TouchableOpacity>
+      ) : asset?.url && !assetFailed ? (
         <Image
           source={{ uri: asset.url }}
           resizeMode="cover"
@@ -142,7 +176,7 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
         />
       ) : asset?.url && assetFailed ? (
         <View style={[styles.assetFallback, floating && styles.floatingAsset]}>
-          <Ionicons name="image-outline" size={20} color="#9BC6E0" />
+          <Ionicons name="image-outline" size={20} color="#9BC6E6" />
           <Text style={styles.assetFallbackText}>Campaign media unavailable</Text>
         </View>
       ) : null}
@@ -237,6 +271,9 @@ const styles = StyleSheet.create({
   title: { color: '#FFFFFF', fontSize: 15, fontWeight: '800', marginTop: 2 },
   close: { width: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.10)' },
   floatingAsset: { height: 72 },
+  videoPreview: { width: '100%', height: 112, borderRadius: 12, marginTop: 12, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: '#071D4F' },
+  videoFallback: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', gap: 5 },
+  videoPlay: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: '#22B8E6', borderWidth: 2, borderColor: '#D9F5FF' },
   assetFallback: { width: '100%', height: 112, borderRadius: 12, marginTop: 12, alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.08)' },
   assetFallbackText: { color: '#9BC6E0', fontSize: 10, fontWeight: '700' },
   asset: { width: '100%', height: 112, borderRadius: 12, marginTop: 12, backgroundColor: 'rgba(255,255,255,0.08)' },
