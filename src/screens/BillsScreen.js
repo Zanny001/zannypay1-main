@@ -7,6 +7,7 @@ import { useAlert } from '../context/AlertContext';
 import { buildVtpassTransactionSnapshot } from '../utils/vtpassTransactionSnapshot';
 import { isVtpassBillerConfirmed } from '../utils/vtpassBillerVerification';
 import { requiresVtpassVariation } from '../utils/vtpassProductSelection';
+import CampaignSlot from '../experiences/components/CampaignSlot';
 
 const CATEGORIES = [
   { key: 'electricity', label: 'Electricity', icon: 'flash-outline', hint: 'Prepaid and postpaid meters' },
@@ -351,6 +352,7 @@ export default function BillsScreen({ navigation, route }) {
         <View style={styles.backButton} />
       </View>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <CampaignSlot pageKey="BILLS" slotKey="BILLS_INLINE" />
         <View style={[styles.notice, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <Ionicons name="shield-checkmark-outline" size={19} color={theme.primary} />
           <View style={{ flex: 1 }}>
