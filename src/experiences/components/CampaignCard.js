@@ -27,6 +27,7 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
   const reduceMotion = useReduceMotion();
   const opacity = useRef(new Animated.Value(reduceMotion ? 1 : 0)).current;
   const translateY = useRef(new Animated.Value(reduceMotion ? 0 : 12)).current;
+  const cinematicGlow = useRef(new Animated.Value(0)).current;
   const [immersiveVisible, setImmersiveVisible] = useState(false);
   const style = campaign?.style || 'BALANCED';
   const asset = campaign?.assets?.find((item) => item.kind === 'image' || item.kind === 'thumbnail');
@@ -45,6 +46,19 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
     animation.start();
     return () => animation.stop();
   }, [opacity, translateY, reduceMotion]);
+
+  useEffect(() => {
+    if (style !== 'CINEMATIC' || reduceMotion) {
+      cinematicGlow.setValue(0);
+      return undefined;
+    }
+    const animation = Animated.loop(Animated.sequence([
+      Animated.timing(cinematicGlow, { toValue: 1, duration: 2800, easing: easing.entrance, useNativeDriver: true }),
+      Animated.timing(cinematicGlow, { toValue: 0, duration: 2800, easing: easing.entrance, useNativeDriver: true }),
+    ]));
+    animation.start();
+    return () => animation.stop();
+  }, [cinematicGlow, style, reduceMotion]);
 
   useEffect(() => {
     onTrack?.(campaign.id, 'IMPRESSION');
@@ -90,6 +104,18 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
         style === 'CINEMATIC' && styles.cinematicCard,
       ]}
     >
+      {style === 'CINEMATIC' && !reduceMotion ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.cinematicGlow,
+            {
+              opacity: cinematicGlow.interpolate({ inputRange: [0, 1], outputRange: [0.12, 0.34] }),
+              transform: [{ scale: cinematicGlow.interpolate({ inputRange: [0, 1], outputRange: [0.85, 1.2] }) }],
+            },
+          ]}
+        />
+      ) : null}
       <View style={styles.header}>
         <View style={styles.brand}>
           <Ionicons name="sparkles" size={14} color="#22B8E6" />
@@ -186,6 +212,7 @@ const styles = StyleSheet.create({
   card: { borderRadius: 18, padding: 14, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(34,184,230,0.24)' },
   floatingCard: { padding: 12, shadowColor: '#06194A', shadowOpacity: 0.24, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 10 },
   cinematicCard: { borderColor: 'rgba(34,184,230,0.45)' },
+  cinematicGlow: { position: 'absolute', top: -72, right: -46, width: 210, height: 210, borderRadius: 105, backgroundColor: '#22B8E6' },
   header: { flexDirection: 'row', alignItems: 'center' },
   brand: { width: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(34,184,230,0.14)' },
   headerText: { flex: 1, marginLeft: 9 },
