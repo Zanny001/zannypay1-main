@@ -71,7 +71,7 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
     onTrack?.(campaign.id, 'IMPRESSION');
   }, [campaign.id, onTrack]);
 
-  const openVideo = async () => {
+  const openVideo = () => {
     if (!videoUrl) {
       onTrack?.(campaign.id, 'ASSET_ERROR');
       return;
