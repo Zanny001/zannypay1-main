@@ -494,6 +494,13 @@ export function WalletProvider({ children }) {
     // path. Paystack recovery keys apply only to external bank payouts; never
     // leave an internal transfer stuck behind an external-provider status card.
     if (bank === 'ZannyPay') {
+      const fingerprint = JSON.stringify({ recipientAccount, amount: parseFloat(amount), bank: 'ZannyPay', note: note || null });
+      let attempt = transferAttemptRef.current;
+      if (!attempt || attempt.kind !== 'internal' || attempt.fingerprint !== fingerprint) {
+        attempt = { kind: 'internal', fingerprint, key: idempotencyKey || generateIdempotencyKey(), userId: user?.id || null };
+        transferAttemptRef.current = attempt;
+        await saveSecureJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, attempt);
+      }
       try {
         const res = await apiPost('/wallet/transfer', {
           recipientAccount,
@@ -502,15 +509,20 @@ export function WalletProvider({ children }) {
           bank,
           note,
           recipientName,
+          idempotencyKey: attempt.key,
         }, { type: 'transfer', amount, account: recipientAccount });
         if (!res?.success) {
-          return { ok: false, error: res?.error || res?.message || 'Transfer was rejected.' };
+          return { ok: false, error: res?.error || res?.message || 'Transfer was rejected.', requestId: res?.requestId || null };
         }
         const data = await syncWallet();
         const txn = data?.transactions?.find((t) => t.id === res.transactionId) || null;
+        transferAttemptRef.current = null;
+        await saveSecureJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
         return { ok: true, txn, transactionId: res.transactionId };
       } catch (err) {
-        return { ok: false, error: err.message || 'Internal transfer could not be confirmed.' };
+        // Keep the same key after a timeout/lost response. Retrying this exact
+        // attempt is safe because the backend enforces the unique key.
+        return { ok: false, uncertain: true, error: err.message || 'Transfer status is unconfirmed. Retry the same transfer; do not change its details.', requestId: err.requestId || null };
       }
     }
 
