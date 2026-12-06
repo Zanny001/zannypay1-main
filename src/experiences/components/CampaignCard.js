@@ -104,14 +104,14 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
           </TouchableOpacity>
         )}
       </View>
-      {asset?.url ? <Image source={{ uri: asset.url }} resizeMode="cover" style={styles.asset} /> : null}
+      {asset?.url ? <Image source={{ uri: asset.url }} resizeMode="cover" style={[styles.asset, floating && styles.floatingAsset]} /> : null}
       {campaign.presentation === 'IMMERSIVE' ? (
         <TouchableOpacity accessibilityRole="button" onPress={() => setImmersiveVisible(true)} style={styles.immersiveButton}>
           <Ionicons name="expand-outline" size={14} color="#06194A" />
           <Text style={styles.immersiveButtonText}>Open experience</Text>
         </TouchableOpacity>
       ) : null}
-      {campaign?.assets?.some((item) => item.kind === 'video') ? (
+      {!floating && campaign?.assets?.some((item) => item.kind === 'video') ? (
         <TouchableOpacity
           accessibilityRole="button"
           onPress={async () => {
@@ -127,8 +127,8 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
           <Text style={styles.videoText}>Watch campaign video</Text>
         </TouchableOpacity>
       ) : null}
-      {!!campaign.summary && <Text style={[styles.summary, style === 'MINIMAL' && { color: theme.textMuted }]}>{campaign.summary}</Text>}
-      {!!campaign.body && style !== 'MINIMAL' && <Text numberOfLines={3} style={styles.body}>{campaign.body}</Text>}
+      {!!campaign.summary && <Text numberOfLines={floating ? 2 : undefined} style={[styles.summary, style === 'MINIMAL' && { color: theme.textMuted }]}>{campaign.summary}</Text>}
+      {!!campaign.body && !floating && style !== 'MINIMAL' && <Text numberOfLines={3} style={styles.body}>{campaign.body}</Text>}
       <View style={styles.footer}>
         <Text style={[styles.channel, style === 'MINIMAL' && { color: theme.textMuted }]}>{campaign.kind || 'PROMOTION'}</Text>
         {actionUrl && campaign.actionLabel ? (
@@ -184,7 +184,7 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
 const styles = StyleSheet.create({
   animated: { width: '100%' },
   card: { borderRadius: 18, padding: 14, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(34,184,230,0.24)' },
-  floatingCard: { shadowColor: '#06194A', shadowOpacity: 0.24, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 10 },
+  floatingCard: { padding: 12, shadowColor: '#06194A', shadowOpacity: 0.24, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 10 },
   cinematicCard: { borderColor: 'rgba(34,184,230,0.45)' },
   header: { flexDirection: 'row', alignItems: 'center' },
   brand: { width: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(34,184,230,0.14)' },
@@ -192,6 +192,7 @@ const styles = StyleSheet.create({
   eyebrow: { color: '#8BE5FF', fontSize: 8, fontWeight: '800', letterSpacing: 1.1 },
   title: { color: '#FFFFFF', fontSize: 15, fontWeight: '800', marginTop: 2 },
   close: { width: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.10)' },
+  floatingAsset: { height: 72 },
   asset: { width: '100%', height: 112, borderRadius: 12, marginTop: 12, backgroundColor: 'rgba(255,255,255,0.08)' },
   immersiveButton: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: 10, paddingHorizontal: 11, paddingVertical: 8, borderRadius: 9, backgroundColor: '#22B8E6' },
   immersiveButtonText: { color: '#06194A', fontSize: 10, fontWeight: '800' },
