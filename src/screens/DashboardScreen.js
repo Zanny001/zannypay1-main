@@ -245,7 +245,7 @@ export default function DashboardScreen({ navigation }) {
           </View>
         </View>
 
-        {!isFocusMode && <CampaignSlot pageKey="HOME" slotKey="HOME_INLINE" />}
+        {!isFocusMode && <CampaignSlot pageKey="HOME" slotKey="HOME_HERO" />}
 
         {user?.isFrozen && (
           <View style={[styles.frozenBanner, { backgroundColor: `${theme.danger}18` }]}>
@@ -275,6 +275,8 @@ export default function DashboardScreen({ navigation }) {
           <AnimatedNumber value={balance} hidden={isBalanceHidden} format={(n) => formatCurrency(n)} style={styles.balanceValue} />
           <View style={styles.balanceDivider} />
         </LinearGradient>
+
+        {!isFocusMode && <CampaignSlot pageKey="HOME" slotKey="HOME_INLINE" />}
 
         {/* EARNINGS STRIP — a persistent, honest signal that saved money
             is actually growing. Shows the real most-recent interest
