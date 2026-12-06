@@ -34,6 +34,8 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
   const asset = campaign?.assets?.find((item) => item.kind === 'image' || item.kind === 'thumbnail');
   const actionUrl = safeHttpsUrl(campaign?.actionUrl);
 
+  useEffect(() => { setAssetFailed(false); }, [asset?.url]);
+
   useEffect(() => {
     if (reduceMotion) {
       opacity.setValue(1);
