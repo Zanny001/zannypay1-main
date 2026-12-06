@@ -32,7 +32,7 @@ export function recordClientFault(error, componentStack = '') {
     componentStack: String(componentStack || '').slice(0, 2000),
     stackTrace:
       error instanceof Error && error.stack
-        ? error.stack.split('\\n').slice(1).join('\\n').slice(0, 2000)
+        ? error.stack.split('\n').slice(1).join('\n').slice(0, 2000)
         : '',
     timestamp: new Date().toISOString(),
   };
