@@ -1,6 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import {
-  ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text,
+  ActivityIndicator, Image, Linking, RefreshControl, ScrollView, StyleSheet, Text,
   TouchableOpacity, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -16,6 +16,7 @@ import { trackCampaignInteraction } from '../experiences/campaignService';
 export default function MarketplaceScreen({ navigation }) {
   const { theme } = useTheme();
   const [merchants, setMerchants] = useState([]);
+  const [listings, setListings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
@@ -23,11 +24,16 @@ export default function MarketplaceScreen({ navigation }) {
   const load = useCallback(async () => {
     setError('');
     try {
-      const rows = await apiGet('/campaigns/merchants/approved');
+      const [rows, listingRows] = await Promise.all([
+        apiGet('/campaigns/merchants/approved'),
+        apiGet('/campaigns/marketplace/listings'),
+      ]);
       setMerchants(Array.isArray(rows) ? rows : []);
+      setListings(Array.isArray(listingRows) ? listingRows : []);
     } catch (cause) {
       setError(cause?.message || 'Merchant discovery is temporarily unavailable.');
       setMerchants([]);
+      setListings([]);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -81,11 +87,34 @@ export default function MarketplaceScreen({ navigation }) {
             <TouchableOpacity onPress={refresh} style={styles.retry}><Text style={styles.retryText}>Try again</Text></TouchableOpacity>
           </View>
         ) : null}
-        {!loading && !error && merchants.length === 0 ? (
+        {!loading && !error && merchants.length === 0 && listings.length === 0 ? (
           <View style={[styles.empty, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <Ionicons name="storefront-outline" size={30} color={theme.primary}/>
             <Text style={[styles.emptyTitle, { color: theme.text }]}>More businesses coming soon</Text>
             <Text style={[styles.emptyText, { color: theme.textMuted }]}>Approved merchant campaigns and offers will appear here when available.</Text>
+          </View>
+        ) : null}
+        {listings.length > 0 ? (
+          <View style={{ marginTop: 10 }}>
+            <View style={styles.sectionHeading}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.sectionTitle, { color: theme.text }]}>Products & services</Text>
+                <Text style={[styles.sectionSubtitle, { color: theme.textMuted }]}>Approved merchant listings · discovery only</Text>
+              </View>
+              <Ionicons name="pricetags-outline" size={20} color={theme.primary}/>
+            </View>
+            {listings.map((listing) => (
+              <View key={listing.id} style={[styles.listing, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                {listing.imageUrl ? <Image source={{ uri: listing.imageUrl }} resizeMode="cover" style={styles.listingImage}/> : <View style={[styles.listingImage, styles.listingImageFallback, { backgroundColor: theme.surfaceAlt }]}><Ionicons name={listing.kind === 'SERVICE' ? 'construct-outline' : 'cube-outline'} size={25} color={theme.primary}/></View>}
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={[styles.listingKind, { color: theme.primary }]}>{listing.kind} · {listing.category}</Text>
+                  <Text numberOfLines={2} style={[styles.listingTitle, { color: theme.text }]}>{listing.title}</Text>
+                  <Text numberOfLines={2} style={[styles.listingDescription, { color: theme.textMuted }]}>{listing.description || listing.merchantProfile?.businessName}</Text>
+                  <Text style={[styles.listingPrice, { color: theme.text }]}>{listing.price == null ? 'Price on enquiry' : new Intl.NumberFormat('en-NG', { style: 'currency', currency: listing.currency || 'NGN', maximumFractionDigits: 2 }).format(Number(listing.price))}</Text>
+                  {listing.actionUrl ? <TouchableOpacity accessibilityRole="button" onPress={() => Linking.openURL(listing.actionUrl).catch(() => {})} style={styles.listingAction}><Text style={styles.listingActionText}>{listing.actionLabel || 'View details'}</Text><Ionicons name="arrow-up-right" size={14} color="#06194A"/></TouchableOpacity> : null}
+                </View>
+              </View>
+            ))}
           </View>
         ) : null}
         {merchants.map((merchant) => (
@@ -132,6 +161,18 @@ const styles = StyleSheet.create({
   emptyText: { fontSize: 12, lineHeight: 18, textAlign: 'center', marginTop: 6 },
   retry: { marginTop: 14, paddingHorizontal: 18, paddingVertical: 9, borderRadius: 10, backgroundColor: '#22B8E6' },
   retryText: { color: '#06194A', fontSize: 12, fontWeight: '800' },
+  sectionHeading: { flexDirection: 'row', alignItems: 'center', marginBottom: 8, marginTop: 8 },
+  sectionTitle: { fontSize: 16, fontWeight: '800' },
+  sectionSubtitle: { fontSize: 10, marginTop: 2 },
+  listing: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, borderRadius: 16, borderWidth: 1, padding: 12, marginTop: 10 },
+  listingImage: { width: 76, height: 88, borderRadius: 12 },
+  listingImageFallback: { alignItems: 'center', justifyContent: 'center' },
+  listingKind: { fontSize: 9, fontWeight: '800', letterSpacing: 0.5 },
+  listingTitle: { fontSize: 13, fontWeight: '800', marginTop: 3 },
+  listingDescription: { fontSize: 10, lineHeight: 15, marginTop: 3 },
+  listingPrice: { fontSize: 12, fontWeight: '800', marginTop: 6 },
+  listingAction: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#22B8E6', paddingHorizontal: 10, paddingVertical: 7, borderRadius: 9, marginTop: 8 },
+  listingActionText: { color: '#06194A', fontSize: 10, fontWeight: '800' },
   merchant: { borderRadius: 18, borderWidth: 1, padding: 14, marginTop: 12 },
   merchantHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   merchantIcon: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
