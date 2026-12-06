@@ -8,6 +8,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useWallet } from '../context/WalletContext';
 import { useAlert } from '../context/AlertContext';
 import { buildVtpassTransactionSnapshot } from '../utils/vtpassTransactionSnapshot';
+import CampaignSlot from '../experiences/components/CampaignSlot';
 
 const PROVIDERS = [
   { label: 'MTN', airtime: 'mtn', data: 'mtn-data' },
@@ -311,6 +312,7 @@ export default function AirtimeScreen({ navigation, route }) {
       </View>
 
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        <CampaignSlot pageKey="AIRTIME" slotKey="AIRTIME_INLINE" />
         <View style={[styles.notice, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <Ionicons name="shield-checkmark-outline" size={21} color={theme.primary} />
           <View style={{ flex: 1 }}>

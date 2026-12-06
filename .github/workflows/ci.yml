@@ -1,9 +1,10 @@
 name: Mobile CI
+# Re-run mobile tests and Expo exports with approved marketplace product and service cards.
 
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, feat/experiences-mobile-engine]
 
 jobs:
   verify:
