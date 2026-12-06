@@ -41,34 +41,52 @@ export default function FinanceHubScreen({ navigation }) {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.content}
+      >
         <View style={styles.header}>
-          <View>
-            <Text style={[styles.eyebrow, { color: theme.primary }]}>ZANNYPAY FINANCE</Text>
-            <Text style={[styles.title, { color: theme.text }]}>Your money, in motion.</Text>
-            <Text style={[styles.subtitle, { color: theme.textMuted }]}>Payments, records and financial tools in one place.</Text>
-          </View>
+          <Text style={[styles.eyebrow, { color: theme.primary }]}>ZANNYPAY FINANCE</Text>
+          <Text style={[styles.title, { color: theme.text }]}>Your money, in motion.</Text>
+          <Text style={[styles.subtitle, { color: theme.textMuted }]}>
+            Payments, records and financial tools in one place.
+          </Text>
         </View>
 
         <View style={[styles.balanceCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <View style={styles.balanceTop}>
-            <View>
+            <View style={styles.balanceCopy}>
               <Text style={[styles.balanceLabel, { color: theme.textMuted }]}>Available wallet balance</Text>
               <Text style={[styles.balanceValue, { color: theme.text }]}>
                 {isBalanceHidden ? '••••••••' : formatCurrency(balance)}
               </Text>
             </View>
-            <PressableScale onPress={toggleBalanceHidden} style={[styles.eyeButton, { backgroundColor: theme.surfaceAlt }]}>
-              <Ionicons name={isBalanceHidden ? 'eye-off-outline' : 'eye-outline'} size={19} color={theme.textMuted} />
+            <PressableScale
+              onPress={toggleBalanceHidden}
+              accessibilityRole="button"
+              accessibilityLabel={isBalanceHidden ? 'Show wallet balance' : 'Hide wallet balance'}
+              style={[styles.eyeButton, { backgroundColor: theme.surfaceAlt }]}
+            >
+              <Ionicons
+                name={isBalanceHidden ? 'eye-off-outline' : 'eye-outline'}
+                size={19}
+                color={theme.textMuted}
+              />
             </PressableScale>
           </View>
           <View style={[styles.balanceFooter, { borderTopColor: theme.border }]}>
             <View style={styles.balanceHint}>
               <Ionicons name="shield-checkmark-outline" size={15} color={theme.success} />
-              <Text style={[styles.balanceHintText, { color: theme.textMuted }]}>Protected by your ZannyPay wallet</Text>
+              <Text style={[styles.balanceHintText, { color: theme.textMuted }]}>
+                Protected by your ZannyPay wallet
+              </Text>
             </View>
             {loan && !loan.repaid && (
-              <PressableScale onPress={() => navigation.navigate('Loans')} style={styles.loanLink}>
+              <PressableScale
+                onPress={() => navigation.navigate('Loans')}
+                style={styles.loanLink}
+                accessibilityRole="button"
+              >
                 <Text style={[styles.loanLinkText, { color: theme.primary }]}>View credit</Text>
                 <Ionicons name="arrow-forward" size={14} color={theme.primary} />
               </PressableScale>
@@ -81,18 +99,30 @@ export default function FinanceHubScreen({ navigation }) {
             <Text style={[styles.groupTitle, { color: theme.text }]}>{group.title}</Text>
             <View style={styles.grid}>
               {group.items.map((item) => (
-                <PressableScale
-                  key={item.route}
-                  onPress={() => navigation.navigate(item.route)}
-                  style={[styles.actionCard, { backgroundColor: theme.surface, borderColor: theme.border }]}
-                >
-                  <View style={[styles.iconWrap, { backgroundColor: theme.surfaceAlt }]}>
-                    <Ionicons name={item.icon} size={21} color={theme.primary} />
-                  </View>
-                  <Text style={[styles.actionTitle, { color: theme.text }]}>{item.title}</Text>
-                  <Text style={[styles.actionDescription, { color: theme.textMuted }]}>{item.description}</Text>
-                  <Ionicons name="chevron-forward" size={16} color={theme.textMuted} style={styles.chevron} />
-                </PressableScale>
+                <View key={item.route} style={styles.cardSlot}>
+                  <PressableScale
+                    onPress={() => navigation.navigate(item.route)}
+                    style={[styles.actionCard, { backgroundColor: theme.surface, borderColor: theme.border }]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${item.title}. ${item.description}`}
+                  >
+                    <View style={[styles.iconWrap, { backgroundColor: theme.surfaceAlt }]}>
+                      <Ionicons name={item.icon} size={21} color={theme.primary} />
+                    </View>
+                    <Text style={[styles.actionTitle, { color: theme.text }]} numberOfLines={2}>
+                      {item.title}
+                    </Text>
+                    <Text style={[styles.actionDescription, { color: theme.textMuted }]} numberOfLines={2}>
+                      {item.description}
+                    </Text>
+                    <Ionicons
+                      name="chevron-forward"
+                      size={16}
+                      color={theme.textMuted}
+                      style={styles.chevron}
+                    />
+                  </PressableScale>
+                </View>
               ))}
             </View>
           </View>
@@ -105,26 +135,64 @@ export default function FinanceHubScreen({ navigation }) {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 36 },
-  header: { marginBottom: 20 },
-  eyebrow: { fontSize: 10, fontWeight: '800', letterSpacing: 1.4, marginBottom: 8 },
-  title: { fontSize: 25, fontWeight: '800', letterSpacing: -0.5 },
-  subtitle: { fontSize: 13, lineHeight: 19, marginTop: 6, maxWidth: 300 },
-  balanceCard: { borderWidth: 1, borderRadius: 20, padding: 18, marginBottom: 26 },
+  header: { marginBottom: 22 },
+  eyebrow: { fontSize: 10, fontWeight: '800', letterSpacing: 1.5, marginBottom: 8 },
+  title: { fontSize: 26, lineHeight: 32, fontWeight: '800', letterSpacing: -0.65 },
+  subtitle: { fontSize: 13, lineHeight: 19, marginTop: 6, maxWidth: 310 },
+  balanceCard: {
+    borderWidth: 1,
+    borderRadius: 22,
+    padding: 18,
+    marginBottom: 28,
+  },
   balanceTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  balanceCopy: { flex: 1, minWidth: 0 },
   balanceLabel: { fontSize: 12, fontWeight: '600' },
-  balanceValue: { fontSize: 25, fontWeight: '800', marginTop: 7, fontVariant: ['tabular-nums'] },
-  eyeButton: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  balanceFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginTop: 16, paddingTop: 13, borderTopWidth: StyleSheet.hairlineWidth },
+  balanceValue: { fontSize: 26, lineHeight: 32, fontWeight: '800', marginTop: 7, fontVariant: ['tabular-nums'] },
+  eyeButton: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', marginLeft: 12 },
+  balanceFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 10,
+    marginTop: 16,
+    paddingTop: 13,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
   balanceHint: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  balanceHintText: { fontSize: 11 },
+  balanceHintText: { fontSize: 11, lineHeight: 16 },
   loanLink: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   loanLinkText: { fontSize: 12, fontWeight: '700' },
-  group: { marginBottom: 24 },
-  groupTitle: { fontSize: 16, fontWeight: '800', marginBottom: 12 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, alignItems: 'stretch' },
-  actionCard: { width: '47%', minWidth: 0, minHeight: 136, borderWidth: 1, borderRadius: 17, padding: 13, position: 'relative' },
-  iconWrap: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginBottom: 11 },
-  actionTitle: { fontSize: 13, fontWeight: '800' },
-  actionDescription: { fontSize: 10.5, lineHeight: 15, marginTop: 4, paddingRight: 8 },
-  chevron: { position: 'absolute', right: 10, top: 15 },
+  group: { marginBottom: 26 },
+  groupTitle: { fontSize: 16, lineHeight: 21, fontWeight: '800', marginBottom: 13, letterSpacing: -0.2 },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    rowGap: 12,
+  },
+  // The wrapper owns the grid width. PressableScale animates an inner view,
+  // so assigning percentage width only to its child can collapse the outer
+  // Pressable on narrow screens.
+  cardSlot: { width: '48%' },
+  actionCard: {
+    width: '100%',
+    minHeight: 148,
+    borderWidth: 1,
+    borderRadius: 18,
+    padding: 14,
+    position: 'relative',
+  },
+  iconWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+  },
+  actionTitle: { fontSize: 13, lineHeight: 18, fontWeight: '800', paddingRight: 18 },
+  actionDescription: { fontSize: 11, lineHeight: 16, marginTop: 5, paddingRight: 8 },
+  chevron: { position: 'absolute', right: 11, top: 15 },
 });
