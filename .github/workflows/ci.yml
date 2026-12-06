@@ -1,5 +1,5 @@
 name: Mobile CI
-# Final validation of all Experiences Studio mobile screens and interactions; tests and export only.
+Final CI pass for campaign delivery, compact floating panels, cinematic motion and merchant discovery; tests and export only.
 
 on:
   pull_request:
