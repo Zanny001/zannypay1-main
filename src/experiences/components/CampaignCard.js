@@ -143,8 +143,10 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
           onPress={async () => {
             const videoUrl = safeHttpsUrl(campaign.assets.find((item) => item.kind === 'video')?.url);
             if (videoUrl) {
-              onTrack?.(campaign.id, 'VIDEO_START');
-              try { await Linking.openURL(videoUrl); } catch { /* Video destinations are optional. */ }
+              try {
+                await Linking.openURL(videoUrl);
+                onTrack?.(campaign.id, 'VIDEO_START');
+              } catch { /* Video destinations are optional. */ }
             }
           }}
           style={styles.videoButton}
