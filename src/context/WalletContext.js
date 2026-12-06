@@ -496,8 +496,23 @@ export function WalletProvider({ children }) {
     if (bank === 'ZannyPay') {
       const fingerprint = JSON.stringify({ recipientAccount, amount: parseFloat(amount), bank: 'ZannyPay', note: note || null });
       let attempt = transferAttemptRef.current;
-      if (!attempt || attempt.kind !== 'internal' || attempt.fingerprint !== fingerprint) {
-        attempt = { kind: 'internal', fingerprint, key: idempotencyKey || generateIdempotencyKey(), userId: user?.id || null };
+      if (attempt?.kind === 'internal' && attempt.userId === (user?.id || null)) {
+        // An unanswered request may already have moved money. Never mint a
+        // fresh key for changed details until the previous attempt is resolved.
+        if (attempt.fingerprint !== fingerprint) {
+          return {
+            ok: false,
+            uncertain: true,
+            error: 'A previous ZannyPay transfer is still awaiting confirmation. Check transaction history or retry the exact same details before starting another transfer.',
+          };
+        }
+      } else {
+        attempt = {
+          kind: 'internal',
+          fingerprint,
+          key: idempotencyKey || generateIdempotencyKey(),
+          userId: user?.id || null,
+        };
         transferAttemptRef.current = attempt;
         await saveSecureJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, attempt);
       }
