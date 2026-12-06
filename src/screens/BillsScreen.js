@@ -334,7 +334,7 @@ export default function BillsScreen({ navigation, route }) {
           </View>
           <View style={[styles.securityNote, { backgroundColor: theme.surfaceAlt }]}>
             <Ionicons name="shield-checkmark-outline" size={18} color={theme.primary} />
-            <Text style={[styles.securityText, { color: theme.textMuted }]}>{purchaseEnabled ? 'Provider wallet payments are available in the verified environment.' : purchaseEnvironment === 'live' ? 'Live wallet purchases remain paused until production verification and release approval are complete.' : 'Sandbox purchases are paused until fulfilment and reconciliation checks are verified.'}</Text>
+            <Text style={[styles.securityText, { color: theme.textMuted }]}>{purchaseEnabled ? 'Provider wallet payments are available in the verified environment.' : purchaseEnvironment === 'live' ? 'Live wallet purchases remain paused until production verification and release approval are complete.' : purchaseEnvironment === 'sandbox' ? 'Sandbox purchases are paused until fulfilment and reconciliation checks are verified.' : 'Payment availability could not be confirmed. Wallet purchases remain disabled.'}</Text>
           </View>
         </ScrollView>
       </SafeAreaView>
@@ -466,7 +466,7 @@ export default function BillsScreen({ navigation, route }) {
             {gateLoading ? <View style={styles.loading}><ActivityIndicator color={theme.primary} /><Text style={{ color: theme.textMuted }}>Checking payment availability…</Text></View> : purchaseEnabled ? (
               <TouchableOpacity onPress={beginPurchase} disabled={!canContinue || purchaseLoading} style={[styles.primaryButton, { backgroundColor: theme.primary, opacity: !canContinue || purchaseLoading ? 0.45 : 1 }]}><Text style={styles.primaryButtonText}>Continue · {money(selectedAmount)}</Text></TouchableOpacity>
             ) : (
-              <View style={[styles.securityNote, { backgroundColor: theme.surfaceAlt }]}><Ionicons name="lock-closed-outline" size={17} color={theme.textMuted} /><Text style={[styles.securityText, { color: theme.textMuted }]}>{purchaseEnvironment === 'live' ? 'Live wallet purchases remain disabled until production verification and release approval are complete.' : 'Sandbox purchases are paused until fulfilment and reconciliation checks are verified.'}</Text></View>
+              <View style={[styles.securityNote, { backgroundColor: theme.surfaceAlt }]}><Ionicons name="lock-closed-outline" size={17} color={theme.textMuted} /><Text style={[styles.securityText, { color: theme.textMuted }]}>{purchaseEnvironment === 'live' ? 'Live wallet purchases remain disabled until production verification and release approval are complete.' : purchaseEnvironment === 'sandbox' ? 'Sandbox purchases are paused until fulfilment and reconciliation checks are verified.' : 'Payment availability could not be confirmed. Wallet purchases remain disabled.'}</Text></View>
             )}
           </>
         )}
