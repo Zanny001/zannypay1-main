@@ -33,6 +33,14 @@ export function recordClientFault(error, componentStack = '') {
     timestamp: new Date().toISOString(),
   };
   console.error('[ZannyPay client fault]', JSON.stringify(record));
+  // Persist only an allow-listed, privacy-minimized fault payload. This is
+  // best-effort and never blocks the error boundary or global error handler.
+  void apiPost('/analytics/client-fault', {
+    ...record,
+    faultType: String(componentStack || '').startsWith('global_')
+      ? String(componentStack).slice(0, 40)
+      : 'render',
+  }).catch(() => {});
   return record.requestId;
 }
 
