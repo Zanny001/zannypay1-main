@@ -1,6 +1,6 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
-  Animated, Image, Linking, StyleSheet, Text, TouchableOpacity, View,
+  Animated, Image, Linking, Modal, StyleSheet, Text, TouchableOpacity, View,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -22,6 +22,7 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
   const reduceMotion = useReduceMotion();
   const opacity = useRef(new Animated.Value(reduceMotion ? 1 : 0)).current;
   const translateY = useRef(new Animated.Value(reduceMotion ? 0 : 12)).current;
+  const [immersiveVisible, setImmersiveVisible] = useState(false);
   const style = campaign?.style || 'BALANCED';
   const asset = campaign?.assets?.find((item) => item.kind === 'image' || item.kind === 'thumbnail');
   const actionUrl = safeHttpsUrl(campaign?.actionUrl);
@@ -89,6 +90,12 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
         )}
       </View>
       {asset?.url ? <Image source={{ uri: asset.url }} resizeMode="cover" style={styles.asset} /> : null}
+      {campaign.presentation === 'IMMERSIVE' ? (
+        <TouchableOpacity accessibilityRole="button" onPress={() => setImmersiveVisible(true)} style={styles.immersiveButton}>
+          <Ionicons name="expand-outline" size={14} color="#06194A" />
+          <Text style={styles.immersiveButtonText}>Open experience</Text>
+        </TouchableOpacity>
+      ) : null}
       {campaign?.assets?.some((item) => item.kind === 'video') ? (
         <TouchableOpacity
           accessibilityRole="button"
@@ -127,6 +134,34 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
   return (
     <Animated.View style={[styles.animated, { opacity, transform: [{ translateY }] }]}>
       {content}
+      <Modal
+        visible={immersiveVisible}
+        animationType={reduceMotion ? 'none' : 'fade'}
+        presentationStyle="fullScreen"
+        onRequestClose={() => setImmersiveVisible(false)}
+      >
+        <LinearGradient colors={['#06194A', '#0A2D69', '#075078']} style={styles.immersiveRoot}>
+          <View style={styles.immersiveHeader}>
+            <Text style={styles.immersiveEyebrow}>ZANNYPAY EXPERIENCE</Text>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close immersive campaign" onPress={() => setImmersiveVisible(false)} style={styles.immersiveClose}>
+              <Ionicons name="close" size={22} color="#FFFFFF" />
+            </TouchableOpacity>
+          </View>
+          {asset?.url ? <Image source={{ uri: asset.url }} resizeMode="cover" style={styles.immersiveAsset} /> : null}
+          <View style={styles.immersiveContent}>
+            <Text style={styles.immersiveTitle}>{campaign.title}</Text>
+            {!!campaign.summary ? <Text style={styles.immersiveSummary}>{campaign.summary}</Text> : null}
+            {!!campaign.body ? <Text style={styles.immersiveBody}>{campaign.body}</Text> : null}
+            {actionUrl && campaign.actionLabel ? (
+              <TouchableOpacity accessibilityRole="button" onPress={async () => { await openAction(); setImmersiveVisible(false); }} style={styles.immersiveAction}>
+                <Text style={styles.immersiveActionText}>{campaign.actionLabel}</Text>
+                <Ionicons name="arrow-forward" size={16} color="#06194A" />
+              </TouchableOpacity>
+            ) : null}
+          </View>
+          <Text style={styles.immersiveFooter}>A message from ZannyPay</Text>
+        </LinearGradient>
+      </Modal>
     </Animated.View>
   );
 }
@@ -143,6 +178,20 @@ const styles = StyleSheet.create({
   title: { color: '#FFFFFF', fontSize: 15, fontWeight: '800', marginTop: 2 },
   close: { width: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.10)' },
   asset: { width: '100%', height: 112, borderRadius: 12, marginTop: 12, backgroundColor: 'rgba(255,255,255,0.08)' },
+  immersiveButton: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: 10, paddingHorizontal: 11, paddingVertical: 8, borderRadius: 9, backgroundColor: '#22B8E6' },
+  immersiveButtonText: { color: '#06194A', fontSize: 10, fontWeight: '800' },
+  immersiveRoot: { flex: 1, paddingTop: 54, paddingHorizontal: 22, paddingBottom: 30 },
+  immersiveHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  immersiveEyebrow: { color: '#8BE5FF', fontSize: 10, fontWeight: '800', letterSpacing: 1.4 },
+  immersiveClose: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.12)' },
+  immersiveAsset: { width: '100%', height: 240, borderRadius: 20, marginTop: 28 },
+  immersiveContent: { flex: 1, justifyContent: 'center' },
+  immersiveTitle: { color: '#FFFFFF', fontSize: 30, lineHeight: 36, fontWeight: '900', letterSpacing: -0.6 },
+  immersiveSummary: { color: '#D5EAF7', fontSize: 16, lineHeight: 24, marginTop: 14 },
+  immersiveBody: { color: '#B8D1E5', fontSize: 13, lineHeight: 21, marginTop: 12 },
+  immersiveAction: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 8, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 12, marginTop: 24, backgroundColor: '#22B8E6' },
+  immersiveActionText: { color: '#06194A', fontSize: 13, fontWeight: '900' },
+  immersiveFooter: { color: 'rgba(255,255,255,0.5)', fontSize: 10, fontWeight: '700', letterSpacing: 0.6 },
   videoButton: { flexDirection: 'row', alignItems: 'center', gap: 7, alignSelf: 'flex-start', marginTop: 10, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 9, backgroundColor: 'rgba(255,255,255,0.10)' },
   videoText: { color: '#D9F5FF', fontSize: 10, fontWeight: '700' },
   summary: { color: '#D5EAF7', fontSize: 12, lineHeight: 17, marginTop: 10 },
