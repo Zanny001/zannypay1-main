@@ -49,6 +49,7 @@ export default function BillsScreen({ navigation, route }) {
   const [amount, setAmount] = useState('');
   const [gateLoading, setGateLoading] = useState(true);
   const [purchaseEnabled, setPurchaseEnabled] = useState(false);
+  const [purchaseEnvironment, setPurchaseEnvironment] = useState('checking');
   const [pinVisible, setPinVisible] = useState(false);
   const [pin, setPin] = useState('');
   const [purchaseLoading, setPurchaseLoading] = useState(false);
@@ -77,6 +78,7 @@ export default function BillsScreen({ navigation, route }) {
     fetchVtpassBillStatus().then((result) => {
       if (!alive) return;
       setPurchaseEnabled(result.ok && result.enabled === true);
+      setPurchaseEnvironment(result.ok ? (result.environment || 'unknown') : 'unavailable');
       setGateLoading(false);
     });
     return () => { alive = false; };
@@ -332,7 +334,7 @@ export default function BillsScreen({ navigation, route }) {
           </View>
           <View style={[styles.securityNote, { backgroundColor: theme.surfaceAlt }]}>
             <Ionicons name="shield-checkmark-outline" size={18} color={theme.primary} />
-            <Text style={[styles.securityText, { color: theme.textMuted }]}>Payments remain paused until sandbox fulfilment and reconciliation are verified.</Text>
+            <Text style={[styles.securityText, { color: theme.textMuted }]}>{purchaseEnabled ? 'Provider wallet payments are available in the verified environment.' : purchaseEnvironment === 'live' ? 'Live wallet purchases remain paused until production verification and release approval are complete.' : purchaseEnvironment === 'sandbox' ? 'Sandbox purchases are paused until fulfilment and reconciliation checks are verified.' : 'Payment availability could not be confirmed. Wallet purchases remain disabled.'}</Text>
           </View>
         </ScrollView>
       </SafeAreaView>
@@ -352,7 +354,7 @@ export default function BillsScreen({ navigation, route }) {
         <View style={[styles.notice, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <Ionicons name="shield-checkmark-outline" size={19} color={theme.primary} />
           <View style={{ flex: 1 }}>
-            <Text style={[styles.noticeTitle, { color: theme.text }]}>Provider catalogue · sandbox</Text>
+            <Text style={[styles.noticeTitle, { color: theme.text }]}>Provider catalogue · {purchaseEnvironment}</Text>
             <Text style={[styles.noticeText, { color: theme.textMuted }]}>Provider names, plans and prices are sourced from the authenticated VTpass catalogue. No estimated prices are used.</Text>
           </View>
         </View>
@@ -464,7 +466,7 @@ export default function BillsScreen({ navigation, route }) {
             {gateLoading ? <View style={styles.loading}><ActivityIndicator color={theme.primary} /><Text style={{ color: theme.textMuted }}>Checking payment availability…</Text></View> : purchaseEnabled ? (
               <TouchableOpacity onPress={beginPurchase} disabled={!canContinue || purchaseLoading} style={[styles.primaryButton, { backgroundColor: theme.primary, opacity: !canContinue || purchaseLoading ? 0.45 : 1 }]}><Text style={styles.primaryButtonText}>Continue · {money(selectedAmount)}</Text></TouchableOpacity>
             ) : (
-              <View style={[styles.securityNote, { backgroundColor: theme.surfaceAlt }]}><Ionicons name="lock-closed-outline" size={17} color={theme.textMuted} /><Text style={[styles.securityText, { color: theme.textMuted }]}>Sandbox purchases are paused until fulfilment and reconciliation checks are verified.</Text></View>
+              <View style={[styles.securityNote, { backgroundColor: theme.surfaceAlt }]}><Ionicons name="lock-closed-outline" size={17} color={theme.textMuted} /><Text style={[styles.securityText, { color: theme.textMuted }]}>{purchaseEnvironment === 'live' ? 'Live wallet purchases remain disabled until production verification and release approval are complete.' : purchaseEnvironment === 'sandbox' ? 'Sandbox purchases are paused until fulfilment and reconciliation checks are verified.' : 'Payment availability could not be confirmed. Wallet purchases remain disabled.'}</Text></View>
             )}
           </>
         )}
