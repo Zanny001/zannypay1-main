@@ -17,6 +17,48 @@ const API_URL =
 // any script executing in the origin can read localStorage. Web sign-in is
 // cookie-backed through the same-origin proxy; native sessions remain in
 // SecureStore. Never persist or hydrate a bearer token on web.
+let activeDiagnosticScreen = 'app';
+
+export function setDiagnosticScreen(screen) {
+  activeDiagnosticScreen = String(screen || 'app').slice(0, 80);
+}
+
+export function recordClientFault(error, componentStack = '') {
+  const record = {
+    event: 'client_render_fault',
+    requestId: createRequestId(),
+    screen: activeDiagnosticScreen,
+    errorName: String(error?.name || 'Error').slice(0, 80),
+    componentStack: String(componentStack || '').slice(0, 2000),
+    stackTrace:
+      error instanceof Error && error.stack
+        ? error.stack.split('\n').slice(1).join('\n').slice(0, 2000)
+        : '',
+    timestamp: new Date().toISOString(),
+  };
+  console.error('[ZannyPay client fault]', JSON.stringify(record));
+  // Persist only an allow-listed, privacy-minimized fault payload. This is
+  // best-effort and never blocks the error boundary or global error handler.
+  const faultPayload = {
+    requestId: record.requestId,
+    screen: record.screen,
+    errorName: record.errorName,
+    componentStack: record.componentStack,
+    stackTrace: record.stackTrace,
+  };
+  void apiPost('/analytics/client-fault', {
+    ...faultPayload,
+    faultType: String(componentStack || '').startsWith('global_')
+      ? String(componentStack).slice(0, 40)
+      : 'render',
+  }).catch(() => {});
+  return record.requestId;
+}
+
+function createRequestId() {
+  return `zp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
 const WEB_SESSION_ERROR =
   'Secure web sign-in is unavailable until the ZannyPay web session proxy is configured.';
 
@@ -126,7 +168,7 @@ export function generateIdempotencyKey() {
 // API FETCH HELPERS
 // ==========================================
 const buildHeaders = async () => {
-  const headers = { 'Content-Type': 'application/json' };
+  const headers = { 'Content-Type': 'application/json', 'x-request-id': createRequestId(), 'x-client-screen': activeDiagnosticScreen };
   const savedToken = await getSavedToken();
   if (savedToken && savedToken !== 'undefined' && savedToken !== 'null') {
     headers.Authorization = `Bearer ${savedToken}`;
@@ -141,8 +183,10 @@ const extractErrorMessage = (data, fallback) => {
 };
 
 export const apiGet = async (endpoint) => {
+  let diagnosticRequestId = null;
   try {
     const headers = await buildHeaders();
+    diagnosticRequestId = headers['x-request-id'];
     devLog(`[API GET] Request: ${safeEndpointLabel(endpoint)}`);
     const response = await fetch(`${API_URL}${endpoint}`, {
       headers,
@@ -153,11 +197,15 @@ export const apiGet = async (endpoint) => {
     if (!response.ok) {
       const error = new Error(extractErrorMessage(data, 'API GET request failed'));
       error.status = response.status;
+      error.requestId = response.headers?.get?.('x-request-id') || headers['x-request-id'];
+      error.endpoint = safeEndpointLabel(endpoint);
+      error.screen = activeDiagnosticScreen;
       throw error;
     }
     return data;
   } catch (error) {
-    console.error(`[API GET Error] ${safeEndpointLabel(endpoint)}:`, error.message);
+    if (!error.requestId && diagnosticRequestId) error.requestId = diagnosticRequestId;
+    console.error('[ZannyPay API fault]', JSON.stringify({ screen: activeDiagnosticScreen, endpoint: safeEndpointLabel(endpoint), status: error.status || null, requestId: error.requestId || null, message: error.message, timestamp: new Date().toISOString() }));
     throw error;
   }
 };
@@ -179,8 +227,10 @@ const apiWrite = async (method, endpoint, payload, fallbackConfig, isRetry) => {
     payload = { ...payload, idempotencyKey: generateIdempotencyKey() };
   }
 
+  let diagnosticRequestId = null;
   try {
     const headers = await buildHeaders();
+    diagnosticRequestId = headers['x-request-id'];
     devLog(`[API ${method}] Request: ${safeEndpointLabel(endpoint)}`, redact(payload));
     const response = await fetch(`${API_URL}${endpoint}`, {
       method,
@@ -193,11 +243,15 @@ const apiWrite = async (method, endpoint, payload, fallbackConfig, isRetry) => {
     if (!response.ok) {
       const error = new Error(extractErrorMessage(data, `API ${method} request failed`));
       error.status = response.status;
+      error.requestId = response.headers?.get?.('x-request-id') || headers['x-request-id'];
+      error.endpoint = safeEndpointLabel(endpoint);
+      error.screen = activeDiagnosticScreen;
       throw error;
     }
     return data;
   } catch (error) {
-    console.error(`[API ${method} Error] ${safeEndpointLabel(endpoint)}:`, error.message);
+    if (!error.requestId && diagnosticRequestId) error.requestId = diagnosticRequestId;
+    console.error('[ZannyPay API fault]', JSON.stringify({ screen: activeDiagnosticScreen, endpoint: safeEndpointLabel(endpoint), status: error.status || null, requestId: error.requestId || null, message: error.message, timestamp: new Date().toISOString() }));
     if (
       error.name === 'TypeError' ||
       error.message.includes('Network request failed') ||
@@ -220,7 +274,11 @@ const apiWrite = async (method, endpoint, payload, fallbackConfig, isRetry) => {
         : NEVER_QUEUE_SENSITIVE_ENDPOINTS.has(endpoint)
           ? 'Network offline. This account verification request was not saved or replayed; reconnect and try again.'
           : 'Network offline. Please reconnect and try again.';
-      throw new Error(offlineMessage);
+      const offlineError = new Error(offlineMessage);
+      offlineError.requestId = diagnosticRequestId;
+      offlineError.endpoint = safeEndpointLabel(endpoint);
+      offlineError.screen = activeDiagnosticScreen;
+      throw offlineError;
     }
     throw error;
   }

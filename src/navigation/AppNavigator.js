@@ -9,6 +9,7 @@ import { useWallet } from '../context/WalletContext';
 import { useTheme } from '../context/ThemeContext';
 import AnimatedTabBar from '../components/AnimatedTabBar';
 import AnnouncementBanner from '../components/AnnouncementBanner';
+import { setDiagnosticScreen } from '../services/apiClient';
 
 import SplashScreen from '../screens/SplashScreen';
 import OnboardingScreen from '../screens/OnboardingScreen';
@@ -314,7 +315,13 @@ export default function AppNavigator() {
       ref={navigationRef}
       theme={navTheme}
       onReady={() => {
+        const current = navigationRef.getCurrentRoute();
+        setDiagnosticScreen(current?.name || 'navigation');
         if (isAuthenticated) flushPendingNavigation();
+      }}
+      onStateChange={() => {
+        const current = navigationRef.getCurrentRoute();
+        setDiagnosticScreen(current?.name || 'navigation');
       }}
     >
       {isAuthenticated ? <MainStack /> : <AuthStack />}

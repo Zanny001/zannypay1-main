@@ -15,6 +15,7 @@ import { ThemeProvider, useTheme } from './src/context/ThemeContext';
 import { AlertProvider } from './src/context/AlertContext';
 import AppNavigator from './src/navigation/AppNavigator';
 import ErrorBoundary from './src/components/ErrorBoundary';
+import { recordClientFault } from './src/services/apiClient';
 
 // Note: the offline-retry queue (SyncEngine.processQueue) is driven from
 // inside WalletContext now — it needs `syncWallet()` to refresh state right
@@ -46,6 +47,22 @@ export default function App() {
       SplashScreen.hideAsync().catch(() => {});
     }
   }, [fontsLoaded]);
+
+  useEffect(() => {
+    const errorUtils = global.ErrorUtils;
+    const previousHandler = errorUtils?.getGlobalHandler?.();
+    if (!errorUtils?.setGlobalHandler) return undefined;
+
+    const diagnosticHandler = (error, isFatal) => {
+      recordClientFault(error, isFatal ? 'global_fatal_error' : 'global_uncaught_error');
+      previousHandler?.(error, isFatal);
+    };
+    errorUtils.setGlobalHandler(diagnosticHandler);
+
+    return () => {
+      if (previousHandler) errorUtils.setGlobalHandler(previousHandler);
+    };
+  }, []);
 
   if (!fontsLoaded) return null;
 
