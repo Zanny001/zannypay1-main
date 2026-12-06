@@ -36,19 +36,6 @@ export function recordClientFault(error, componentStack = '') {
   return record.requestId;
 }
 
-export function recordClientFault(error, componentStack = '') {
-  const record = {
-    event: 'client_render_fault',
-    requestId: createRequestId(),
-    screen: activeDiagnosticScreen,
-    errorName: String(error?.name || 'Error').slice(0, 80),
-    componentStack: String(componentStack || '').slice(0, 2000),
-    timestamp: new Date().toISOString(),
-  };
-  console.error('[ZannyPay client fault]', JSON.stringify(record));
-  return record.requestId;
-}
-
 function createRequestId() {
   return `zp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 }
