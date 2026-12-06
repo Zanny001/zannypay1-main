@@ -31,6 +31,7 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
   const cinematicGlow = useRef(new Animated.Value(0)).current;
   const [immersiveVisible, setImmersiveVisible] = useState(false);
   const [videoVisible, setVideoVisible] = useState(false);
+  const [isExiting, setIsExiting] = useState(false);
   const [assetFailed, setAssetFailed] = useState(false);
   const style = campaign?.style || 'BALANCED';
   const asset = campaign?.assets?.find((item) => item.kind === 'image' || item.kind === 'thumbnail');
@@ -72,8 +73,20 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
   }, [campaign.id, onTrack]);
 
   const dismissCampaign = () => {
+    if (isExiting) return;
     haptic.light();
-    onDismiss?.(campaign.id);
+    if (reduceMotion || minimized) {
+      onDismiss?.(campaign.id);
+      return;
+    }
+    setIsExiting(true);
+    Animated.parallel([
+      Animated.timing(opacity, { toValue: 0, duration: duration.fast, easing: easing.exit, useNativeDriver: true }),
+      Animated.timing(translateY, { toValue: 10, duration: duration.fast, easing: easing.exit, useNativeDriver: true }),
+    ]).start(({ finished }) => {
+      if (finished) onDismiss?.(campaign.id);
+      else setIsExiting(false);
+    });
   };
 
   const minimizeCampaign = () => {
@@ -234,7 +247,7 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
   );
 
   return (
-    <Animated.View style={[styles.animated, { opacity, transform: [{ translateY }] }]}>
+    <Animated.View pointerEvents={isExiting ? 'none' : 'auto'} style={[styles.animated, { opacity, transform: [{ translateY }] }]}>
       {content}
       <Modal
         visible={immersiveVisible}
