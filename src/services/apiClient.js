@@ -17,6 +17,16 @@ const API_URL =
 // any script executing in the origin can read localStorage. Web sign-in is
 // cookie-backed through the same-origin proxy; native sessions remain in
 // SecureStore. Never persist or hydrate a bearer token on web.
+let activeDiagnosticScreen = 'app';
+
+export function setDiagnosticScreen(screen) {
+  activeDiagnosticScreen = String(screen || 'app').slice(0, 80);
+}
+
+function createRequestId() {
+  return `zp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
 const WEB_SESSION_ERROR =
   'Secure web sign-in is unavailable until the ZannyPay web session proxy is configured.';
 
@@ -126,7 +136,7 @@ export function generateIdempotencyKey() {
 // API FETCH HELPERS
 // ==========================================
 const buildHeaders = async () => {
-  const headers = { 'Content-Type': 'application/json' };
+  const headers = { 'Content-Type': 'application/json', 'x-request-id': createRequestId(), 'x-client-screen': activeDiagnosticScreen };
   const savedToken = await getSavedToken();
   if (savedToken && savedToken !== 'undefined' && savedToken !== 'null') {
     headers.Authorization = `Bearer ${savedToken}`;
@@ -153,11 +163,14 @@ export const apiGet = async (endpoint) => {
     if (!response.ok) {
       const error = new Error(extractErrorMessage(data, 'API GET request failed'));
       error.status = response.status;
+      error.requestId = response.headers?.get?.('x-request-id') || headers['x-request-id'];
+      error.endpoint = safeEndpointLabel(endpoint);
+      error.screen = activeDiagnosticScreen;
       throw error;
     }
     return data;
   } catch (error) {
-    console.error(`[API GET Error] ${safeEndpointLabel(endpoint)}:`, error.message);
+    console.error('[ZannyPay API fault]', JSON.stringify({ screen: activeDiagnosticScreen, endpoint: safeEndpointLabel(endpoint), status: error.status || null, requestId: error.requestId || headers?.['x-request-id'] || null, message: error.message, timestamp: new Date().toISOString() }));
     throw error;
   }
 };
@@ -193,11 +206,14 @@ const apiWrite = async (method, endpoint, payload, fallbackConfig, isRetry) => {
     if (!response.ok) {
       const error = new Error(extractErrorMessage(data, `API ${method} request failed`));
       error.status = response.status;
+      error.requestId = response.headers?.get?.('x-request-id') || headers['x-request-id'];
+      error.endpoint = safeEndpointLabel(endpoint);
+      error.screen = activeDiagnosticScreen;
       throw error;
     }
     return data;
   } catch (error) {
-    console.error(`[API ${method} Error] ${safeEndpointLabel(endpoint)}:`, error.message);
+    console.error('[ZannyPay API fault]', JSON.stringify({ screen: activeDiagnosticScreen, endpoint: safeEndpointLabel(endpoint), status: error.status || null, requestId: error.requestId || null, message: error.message, timestamp: new Date().toISOString() }));
     if (
       error.name === 'TypeError' ||
       error.message.includes('Network request failed') ||
