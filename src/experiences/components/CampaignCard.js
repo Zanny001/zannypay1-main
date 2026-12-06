@@ -80,7 +80,7 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
           <Ionicons name="sparkles" size={14} color="#22B8E6" />
         </View>
         <View style={styles.headerText}>
-          <Text style={[styles.eyebrow, style === 'MINIMAL' && { color: theme.primary }]}>ZANNYPAY DISCOVERY</Text>
+          <Text style={[styles.eyebrow, style === 'MINIMAL' && { color: theme.primary }]}>{String(campaign.kind || 'PROMOTION').replaceAll('_', ' ')} · {campaign.channel === 'APPROVED_BUSINESS' ? 'APPROVED BUSINESS' : 'ZANNYPAY'}</Text>
           <Text numberOfLines={2} style={[styles.title, style === 'MINIMAL' && { color: theme.text }]}>{campaign.title}</Text>
         </View>
         {campaign.dismissible !== false && (
@@ -115,7 +115,7 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
       {!!campaign.summary && <Text style={[styles.summary, style === 'MINIMAL' && { color: theme.textMuted }]}>{campaign.summary}</Text>}
       {!!campaign.body && style !== 'MINIMAL' && <Text numberOfLines={3} style={styles.body}>{campaign.body}</Text>}
       <View style={styles.footer}>
-        <Text style={[styles.channel, style === 'MINIMAL' && { color: theme.textMuted }]}>{campaign.channel === 'APPROVED_BUSINESS' ? 'APPROVED BUSINESS' : 'ZANNYPAY'}</Text>
+        <Text style={[styles.channel, style === 'MINIMAL' && { color: theme.textMuted }]}>{campaign.kind || 'PROMOTION'}</Text>
         {actionUrl && campaign.actionLabel ? (
           <TouchableOpacity accessibilityRole="button" onPress={openAction} style={styles.action}>
             <Text style={styles.actionText}>{campaign.actionLabel}</Text>
