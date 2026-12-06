@@ -495,7 +495,8 @@ export function WalletProvider({ children }) {
     // leave an internal transfer stuck behind an external-provider status card.
     if (bank === 'ZannyPay') {
       const fingerprint = JSON.stringify({ recipientAccount, amount: parseFloat(amount), bank: 'ZannyPay', note: note || null });
-      let attempt = transferAttemptRef.current;
+      let attempt = transferAttemptRef.current || await loadTransferAttempt();
+      if (attempt) transferAttemptRef.current = attempt;
       if (attempt?.kind === 'internal' && attempt.userId === (user?.id || null)) {
         // An unanswered request may already have moved money. Never mint a
         // fresh key for changed details until the previous attempt is resolved.
