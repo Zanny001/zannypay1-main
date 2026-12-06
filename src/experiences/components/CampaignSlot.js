@@ -6,7 +6,7 @@ import CampaignCard from './CampaignCard';
 export default function CampaignSlot({ pageKey, slotKey }) {
   const { campaigns, dismiss, track } = useCampaignPlacement(pageKey, slotKey);
   if (!campaigns.length) return null;
-  const rows = campaigns.slice(0, campaigns.some((item) => item.presentation === 'CAROUSEL') ? 8 : 1);
+  const rows = campaigns[0]?.presentation === 'CAROUSEL' ? campaigns.slice(0, 8) : campaigns.slice(0, 1);
   return (
     <View style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 8 }}>
       {rows.length > 1 ? (
