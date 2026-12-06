@@ -164,8 +164,10 @@ const extractErrorMessage = (data, fallback) => {
 };
 
 export const apiGet = async (endpoint) => {
+  let diagnosticRequestId = null;
   try {
     const headers = await buildHeaders();
+    diagnosticRequestId = headers['x-request-id'];
     devLog(`[API GET] Request: ${safeEndpointLabel(endpoint)}`);
     const response = await fetch(`${API_URL}${endpoint}`, {
       headers,
@@ -183,7 +185,7 @@ export const apiGet = async (endpoint) => {
     }
     return data;
   } catch (error) {
-    console.error('[ZannyPay API fault]', JSON.stringify({ screen: activeDiagnosticScreen, endpoint: safeEndpointLabel(endpoint), status: error.status || null, requestId: error.requestId || null, message: error.message, timestamp: new Date().toISOString() }));
+    console.error('[ZannyPay API fault]', JSON.stringify({ screen: activeDiagnosticScreen, endpoint: safeEndpointLabel(endpoint), status: error.status || null, requestId: error.requestId || diagnosticRequestId, message: error.message, timestamp: new Date().toISOString() }));
     throw error;
   }
 };
@@ -205,8 +207,10 @@ const apiWrite = async (method, endpoint, payload, fallbackConfig, isRetry) => {
     payload = { ...payload, idempotencyKey: generateIdempotencyKey() };
   }
 
+  let diagnosticRequestId = null;
   try {
     const headers = await buildHeaders();
+    diagnosticRequestId = headers['x-request-id'];
     devLog(`[API ${method}] Request: ${safeEndpointLabel(endpoint)}`, redact(payload));
     const response = await fetch(`${API_URL}${endpoint}`, {
       method,
@@ -226,7 +230,7 @@ const apiWrite = async (method, endpoint, payload, fallbackConfig, isRetry) => {
     }
     return data;
   } catch (error) {
-    console.error('[ZannyPay API fault]', JSON.stringify({ screen: activeDiagnosticScreen, endpoint: safeEndpointLabel(endpoint), status: error.status || null, requestId: error.requestId || null, message: error.message, timestamp: new Date().toISOString() }));
+    console.error('[ZannyPay API fault]', JSON.stringify({ screen: activeDiagnosticScreen, endpoint: safeEndpointLabel(endpoint), status: error.status || null, requestId: error.requestId || diagnosticRequestId, message: error.message, timestamp: new Date().toISOString() }));
     if (
       error.name === 'TypeError' ||
       error.message.includes('Network request failed') ||
