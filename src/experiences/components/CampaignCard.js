@@ -11,7 +11,11 @@ function safeHttpsUrl(value) {
   if (typeof value !== 'string') return null;
   try {
     const parsed = new URL(value);
-    return parsed.protocol === 'https:' ? parsed.toString() : null;
+    const localHosts = ['localhost', '127.0.0.1', '::1', '10.0.2.2'];
+    const isDevelopment = typeof __DEV__ !== 'undefined' && __DEV__;
+    return parsed.protocol === 'https:' || (isDevelopment && parsed.protocol === 'http:' && localHosts.includes(parsed.hostname))
+      ? parsed.toString()
+      : null;
   } catch {
     return null;
   }
