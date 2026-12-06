@@ -27,6 +27,6 @@ export default function FloatingCampaignOverlay({ pageKey = 'HOME', slotKey = 'H
 }
 
 const styles = StyleSheet.create({
-  anchor: { ...StyleSheet.absoluteFillObject, justifyContent: 'flex-end', alignItems: 'flex-end', paddingRight: 14, paddingBottom: 22 },
+  anchor: { ...StyleSheet.absoluteFillObject, justifyContent: 'flex-end', alignItems: 'flex-end', paddingRight: 14, paddingBottom: 88 },
   panel: { width: '88%', maxWidth: 340, minWidth: 240 },
 });
