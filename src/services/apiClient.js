@@ -185,7 +185,8 @@ export const apiGet = async (endpoint) => {
     }
     return data;
   } catch (error) {
-    console.error('[ZannyPay API fault]', JSON.stringify({ screen: activeDiagnosticScreen, endpoint: safeEndpointLabel(endpoint), status: error.status || null, requestId: error.requestId || diagnosticRequestId, message: error.message, timestamp: new Date().toISOString() }));
+    if (!error.requestId && diagnosticRequestId) error.requestId = diagnosticRequestId;
+    console.error('[ZannyPay API fault]', JSON.stringify({ screen: activeDiagnosticScreen, endpoint: safeEndpointLabel(endpoint), status: error.status || null, requestId: error.requestId || null, message: error.message, timestamp: new Date().toISOString() }));
     throw error;
   }
 };
@@ -230,7 +231,8 @@ const apiWrite = async (method, endpoint, payload, fallbackConfig, isRetry) => {
     }
     return data;
   } catch (error) {
-    console.error('[ZannyPay API fault]', JSON.stringify({ screen: activeDiagnosticScreen, endpoint: safeEndpointLabel(endpoint), status: error.status || null, requestId: error.requestId || diagnosticRequestId, message: error.message, timestamp: new Date().toISOString() }));
+    if (!error.requestId && diagnosticRequestId) error.requestId = diagnosticRequestId;
+    console.error('[ZannyPay API fault]', JSON.stringify({ screen: activeDiagnosticScreen, endpoint: safeEndpointLabel(endpoint), status: error.status || null, requestId: error.requestId || null, message: error.message, timestamp: new Date().toISOString() }));
     if (
       error.name === 'TypeError' ||
       error.message.includes('Network request failed') ||
@@ -253,7 +255,11 @@ const apiWrite = async (method, endpoint, payload, fallbackConfig, isRetry) => {
         : NEVER_QUEUE_SENSITIVE_ENDPOINTS.has(endpoint)
           ? 'Network offline. This account verification request was not saved or replayed; reconnect and try again.'
           : 'Network offline. Please reconnect and try again.';
-      throw new Error(offlineMessage);
+      const offlineError = new Error(offlineMessage);
+      offlineError.requestId = diagnosticRequestId;
+      offlineError.endpoint = safeEndpointLabel(endpoint);
+      offlineError.screen = activeDiagnosticScreen;
+      throw offlineError;
     }
     throw error;
   }
