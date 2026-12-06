@@ -30,6 +30,10 @@ export function recordClientFault(error, componentStack = '') {
     screen: activeDiagnosticScreen,
     errorName: String(error?.name || 'Error').slice(0, 80),
     componentStack: String(componentStack || '').slice(0, 2000),
+    stackTrace:
+      error instanceof Error && error.stack
+        ? error.stack.split('\\n').slice(1).join('\\n').slice(0, 2000)
+        : '',
     timestamp: new Date().toISOString(),
   };
   console.error('[ZannyPay client fault]', JSON.stringify(record));
@@ -40,6 +44,7 @@ export function recordClientFault(error, componentStack = '') {
     screen: record.screen,
     errorName: record.errorName,
     componentStack: record.componentStack,
+    stackTrace: record.stackTrace,
   };
   void apiPost('/analytics/client-fault', {
     ...faultPayload,
