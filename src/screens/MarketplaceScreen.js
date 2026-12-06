@@ -9,6 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { apiGet } from '../services/apiClient';
 import CampaignSlot from '../experiences/components/CampaignSlot';
+import FloatingCampaignOverlay from '../experiences/components/FloatingCampaignOverlay';
 import CampaignCard from '../experiences/components/CampaignCard';
 import { trackCampaignInteraction } from '../experiences/campaignService';
 
@@ -65,6 +66,8 @@ export default function MarketplaceScreen({ navigation }) {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={theme.primary}/>}
       >
         <CampaignSlot pageKey="MORE" slotKey="MORE_DISCOVERY"/>
+        <CampaignSlot pageKey="BUSINESS_DISCOVERY" slotKey="BUSINESS_FEATURED"/>
+        <CampaignSlot pageKey="BUSINESS_DISCOVERY" slotKey="BUSINESS_INLINE"/>
         <View style={[styles.intro, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <Text style={[styles.introTitle, { color: theme.text }]}>Discover more with ZannyPay</Text>
           <Text style={[styles.introText, { color: theme.textMuted }]}>Explore offers and updates from ZannyPay and approved businesses. Orders and in-app checkout are not available in this release.</Text>
@@ -107,6 +110,7 @@ export default function MarketplaceScreen({ navigation }) {
         ))}
         <View style={{ height: 32 }}/>
       </ScrollView>
+      <FloatingCampaignOverlay pageKey="MORE" slotKey="MORE_FLOATING" />
     </SafeAreaView>
   );
 }
