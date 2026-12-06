@@ -29,6 +29,7 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
   const translateY = useRef(new Animated.Value(reduceMotion ? 0 : 12)).current;
   const cinematicGlow = useRef(new Animated.Value(0)).current;
   const [immersiveVisible, setImmersiveVisible] = useState(false);
+  const [assetFailed, setAssetFailed] = useState(false);
   const style = campaign?.style || 'BALANCED';
   const asset = campaign?.assets?.find((item) => item.kind === 'image' || item.kind === 'thumbnail');
   const actionUrl = safeHttpsUrl(campaign?.actionUrl);
@@ -67,7 +68,7 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
   const openAction = async () => {
     if (!actionUrl) return;
     onTrack?.(campaign.id, 'CLICK');
-    try { await Linking.openURL(actionUrl); } catch { /* External destination failures are non-critical. */ }
+    try { await Linking.openURL(actionUrl); } catch { onTrack?.(campaign.id, 'ACTION_ERROR'); }
   };
 
   if (minimized) {
@@ -130,7 +131,19 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
           </TouchableOpacity>
         )}
       </View>
-      {asset?.url ? <Image source={{ uri: asset.url }} resizeMode="cover" style={[styles.asset, floating && styles.floatingAsset]} /> : null}
+      {asset?.url && !assetFailed ? (
+        <Image
+          source={{ uri: asset.url }}
+          resizeMode="cover"
+          style={[styles.asset, floating && styles.floatingAsset]}
+          onError={() => { setAssetFailed(true); onTrack?.(campaign.id, 'ASSET_ERROR'); }}
+        />
+      ) : asset?.url && assetFailed ? (
+        <View style={[styles.assetFallback, floating && styles.floatingAsset]}>
+          <Ionicons name="image-outline" size={20} color="#9BC6E0" />
+          <Text style={styles.assetFallbackText}>Campaign media unavailable</Text>
+        </View>
+      ) : null}
       {campaign.presentation === 'IMMERSIVE' ? (
         <TouchableOpacity accessibilityRole="button" onPress={() => setImmersiveVisible(true)} style={styles.immersiveButton}>
           <Ionicons name="expand-outline" size={14} color="#06194A" />
@@ -146,7 +159,7 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
               try {
                 await Linking.openURL(videoUrl);
                 onTrack?.(campaign.id, 'VIDEO_START');
-              } catch { /* Video destinations are optional. */ }
+              } catch { onTrack?.(campaign.id, 'ACTION_ERROR'); }
             }
           }}
           style={styles.videoButton}
@@ -190,7 +203,7 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
               <Ionicons name="close" size={22} color="#FFFFFF" />
             </TouchableOpacity>
           </View>
-          {asset?.url ? <Image source={{ uri: asset.url }} resizeMode="cover" style={styles.immersiveAsset} /> : null}
+          {asset?.url && !assetFailed ? <Image source={{ uri: asset.url }} resizeMode="cover" style={styles.immersiveAsset} onError={() => { setAssetFailed(true); onTrack?.(campaign.id, 'ASSET_ERROR'); }} /> : null}
           <View style={styles.immersiveContent}>
             <Text style={styles.immersiveTitle}>{campaign.title}</Text>
             {!!campaign.summary ? <Text style={styles.immersiveSummary}>{campaign.summary}</Text> : null}
@@ -222,6 +235,8 @@ const styles = StyleSheet.create({
   title: { color: '#FFFFFF', fontSize: 15, fontWeight: '800', marginTop: 2 },
   close: { width: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.10)' },
   floatingAsset: { height: 72 },
+  assetFallback: { width: '100%', height: 112, borderRadius: 12, marginTop: 12, alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.08)' },
+  assetFallbackText: { color: '#9BC6E0', fontSize: 10, fontWeight: '700' },
   asset: { width: '100%', height: 112, borderRadius: 12, marginTop: 12, backgroundColor: 'rgba(255,255,255,0.08)' },
   immersiveButton: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: 10, paddingHorizontal: 11, paddingVertical: 8, borderRadius: 9, backgroundColor: '#22B8E6' },
   immersiveButtonText: { color: '#06194A', fontSize: 10, fontWeight: '800' },
