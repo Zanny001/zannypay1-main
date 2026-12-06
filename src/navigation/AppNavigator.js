@@ -77,6 +77,8 @@ const STACK_DEEP_LINKS = {
   transfer: 'Transfer',
   airtime: 'Airtime',
   bills: 'Bills',
+  business: 'Business',
+  marketplace: 'Marketplace',
   qr: 'QRPay',
   'qr-pay': 'QRPay',
   history: 'History',
