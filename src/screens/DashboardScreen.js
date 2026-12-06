@@ -45,6 +45,7 @@ const TIER2_ACTIONS = [
 
 // Expanded Menu Items
 const MORE_ACTIONS = [
+  { key: 'Marketplace', icon: 'storefront-outline', label: 'Marketplace' },
   { key: 'QRPay', icon: 'qr-code-outline', label: 'QR Pay' },
   { key: 'Insights', icon: 'pie-chart-outline', label: 'Analytics' },
   { key: 'Support', icon: 'help-buoy-outline', label: 'Support' },
