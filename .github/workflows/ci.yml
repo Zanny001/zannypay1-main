@@ -1,4 +1,5 @@
 name: Mobile CI
+# Validate the isolated Experiences Studio branch on push; this workflow only runs tests and exports.
 
 on:
   pull_request:
