@@ -25,6 +25,7 @@ import {
 } from '../utils/notifications';
 import Card from '../components/Card';
 import FadeInView from '../components/FadeInView';
+import CampaignSlot from '../experiences/components/CampaignSlot';
 
 const TABS = [
   { key: 'payments', label: 'Payments', icon: 'wallet-outline' },
@@ -195,6 +196,8 @@ export default function NotificationsScreen({ navigation }) {
           <Ionicons name="notifications" size={19} color={theme.primary} />
         </View>
       </View>
+
+      <CampaignSlot pageKey="NOTIFICATIONS" slotKey="NOTIFICATIONS_INLINE" />
 
       <View style={styles.tabRow}>
         {TABS.map((tab) => {
