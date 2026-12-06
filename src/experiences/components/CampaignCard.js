@@ -1,0 +1,134 @@
+import React, { useEffect, useRef } from 'react';
+import {
+  Animated, Image, Linking, StyleSheet, Text, TouchableOpacity, View,
+} from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
+import { useTheme } from '../../context/ThemeContext';
+import { useReduceMotion, duration, easing } from '../../theme/motion';
+
+function safeHttpsUrl(value) {
+  if (typeof value !== 'string') return null;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'https:' ? parsed.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+export default function CampaignCard({ campaign, onDismiss, onTrack, floating = false, minimized = false, onMinimize }) {
+  const { theme } = useTheme();
+  const reduceMotion = useReduceMotion();
+  const opacity = useRef(new Animated.Value(reduceMotion ? 1 : 0)).current;
+  const translateY = useRef(new Animated.Value(reduceMotion ? 0 : 12)).current;
+  const style = campaign?.style || 'BALANCED';
+  const asset = campaign?.assets?.find((item) => item.kind === 'image' || item.kind === 'thumbnail');
+  const actionUrl = safeHttpsUrl(campaign?.actionUrl);
+
+  useEffect(() => {
+    if (reduceMotion) {
+      opacity.setValue(1);
+      translateY.setValue(0);
+      return undefined;
+    }
+    const animation = Animated.parallel([
+      Animated.timing(opacity, { toValue: 1, duration: duration.base, easing: easing.entrance, useNativeDriver: true }),
+      Animated.timing(translateY, { toValue: 0, duration: duration.base, easing: easing.entrance, useNativeDriver: true }),
+    ]);
+    animation.start();
+    return () => animation.stop();
+  }, [opacity, translateY, reduceMotion]);
+
+  const openAction = async () => {
+    if (!actionUrl) return;
+    onTrack?.(campaign.id, 'CLICK');
+    try { await Linking.openURL(actionUrl); } catch { /* External destination failures are non-critical. */ }
+  };
+
+  if (minimized) {
+    return (
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel={`Restore campaign: ${campaign.title}`}
+        onPress={onMinimize}
+        style={styles.minimized}
+      >
+        <Ionicons name="sparkles" size={18} color="#06194A" />
+      </TouchableOpacity>
+    );
+  }
+
+  const content = (
+    <LinearGradient
+      colors={style === 'MINIMAL' ? [theme.surface, theme.surface] : ['#06194A', '#0A2D69', '#075078']}
+      start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+      style={[
+        styles.card,
+        floating && styles.floatingCard,
+        style === 'MINIMAL' && { borderColor: theme.border, borderWidth: 1 },
+        style === 'CINEMATIC' && styles.cinematicCard,
+      ]}
+    >
+      <View style={styles.header}>
+        <View style={styles.brand}>
+          <Ionicons name="sparkles" size={14} color="#22B8E6" />
+        </View>
+        <View style={styles.headerText}>
+          <Text style={[styles.eyebrow, style === 'MINIMAL' && { color: theme.primary }]}>ZANNYPAY DISCOVERY</Text>
+          <Text numberOfLines={2} style={[styles.title, style === 'MINIMAL' && { color: theme.text }]}>{campaign.title}</Text>
+        </View>
+        {campaign.dismissible !== false && (
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Dismiss promotion" onPress={() => onDismiss?.(campaign.id)} style={styles.close}>
+            <Ionicons name="close" size={18} color={style === 'MINIMAL' ? theme.textMuted : '#D9F5FF'} />
+          </TouchableOpacity>
+        )}
+      </View>
+      {asset?.url ? <Image source={{ uri: asset.url }} resizeMode="cover" style={styles.asset} /> : null}
+      {!!campaign.summary && <Text style={[styles.summary, style === 'MINIMAL' && { color: theme.textMuted }]}>{campaign.summary}</Text>}
+      {!!campaign.body && style !== 'MINIMAL' && <Text numberOfLines={3} style={styles.body}>{campaign.body}</Text>}
+      <View style={styles.footer}>
+        <Text style={[styles.channel, style === 'MINIMAL' && { color: theme.textMuted }]}>{campaign.channel === 'APPROVED_BUSINESS' ? 'APPROVED BUSINESS' : 'ZANNYPAY'}</Text>
+        {actionUrl && campaign.actionLabel ? (
+          <TouchableOpacity accessibilityRole="button" onPress={openAction} style={styles.action}>
+            <Text style={styles.actionText}>{campaign.actionLabel}</Text>
+            <Ionicons name="arrow-forward" size={13} color="#06194A" />
+          </TouchableOpacity>
+        ) : null}
+      </View>
+      {floating && campaign.minimizeAllowed && (
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Minimize promotion" onPress={onMinimize} style={styles.minimize}>
+          <Ionicons name="remove" size={16} color="#D9F5FF" />
+        </TouchableOpacity>
+      )}
+    </LinearGradient>
+  );
+
+  return (
+    <Animated.View style={[styles.animated, { opacity, transform: [{ translateY }] }]}>
+      {content}
+    </Animated.View>
+  );
+}
+
+const styles = StyleSheet.create({
+  animated: { width: '100%' },
+  card: { borderRadius: 18, padding: 14, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(34,184,230,0.24)' },
+  floatingCard: { shadowColor: '#06194A', shadowOpacity: 0.24, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 10 },
+  cinematicCard: { borderColor: 'rgba(34,184,230,0.45)' },
+  header: { flexDirection: 'row', alignItems: 'center' },
+  brand: { width: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(34,184,230,0.14)' },
+  headerText: { flex: 1, marginLeft: 9 },
+  eyebrow: { color: '#8BE5FF', fontSize: 8, fontWeight: '800', letterSpacing: 1.1 },
+  title: { color: '#FFFFFF', fontSize: 15, fontWeight: '800', marginTop: 2 },
+  close: { width: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.10)' },
+  asset: { width: '100%', height: 112, borderRadius: 12, marginTop: 12, backgroundColor: 'rgba(255,255,255,0.08)' },
+  summary: { color: '#D5EAF7', fontSize: 12, lineHeight: 17, marginTop: 10 },
+  body: { color: '#B8D1E5', fontSize: 11, lineHeight: 16, marginTop: 6 },
+  footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12 },
+  channel: { color: '#9BC6E0', fontSize: 8, fontWeight: '800', letterSpacing: 0.8 },
+  action: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 9, paddingHorizontal: 11, paddingVertical: 8, backgroundColor: '#22B8E6' },
+  actionText: { color: '#06194A', fontSize: 10, fontWeight: '800' },
+  minimize: { position: 'absolute', top: 14, right: 48, width: 30, height: 30, alignItems: 'center', justifyContent: 'center' },
+  minimized: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: '#22B8E6', borderWidth: 2, borderColor: '#D9F5FF', shadowColor: '#06194A', shadowOpacity: 0.2, shadowRadius: 10, elevation: 8 },
+});
