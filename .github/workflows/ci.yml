@@ -1,5 +1,5 @@
 name: Mobile CI
-# Validate campaign presentation, floating controls, broken-media reporting and product/service discovery; tests and export only.
+# Re-run mobile tests and Expo exports with approved marketplace product and service cards.
 
 on:
   pull_request:
