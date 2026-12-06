@@ -5,6 +5,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
+import CampaignVideoModal from './CampaignVideoModal';
 import { useReduceMotion, duration, easing } from '../../theme/motion';
 
 function safeHttpsUrl(value) {
@@ -29,6 +30,7 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
   const translateY = useRef(new Animated.Value(reduceMotion ? 0 : 12)).current;
   const cinematicGlow = useRef(new Animated.Value(0)).current;
   const [immersiveVisible, setImmersiveVisible] = useState(false);
+  const [videoVisible, setVideoVisible] = useState(false);
   const [assetFailed, setAssetFailed] = useState(false);
   const style = campaign?.style || 'BALANCED';
   const asset = campaign?.assets?.find((item) => item.kind === 'image' || item.kind === 'thumbnail');
@@ -69,13 +71,12 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
     onTrack?.(campaign.id, 'IMPRESSION');
   }, [campaign.id, onTrack]);
 
-  const openVideo = async () => {
+  const openVideo = () => {
     if (!videoUrl) {
       onTrack?.(campaign.id, 'ASSET_ERROR');
       return;
     }
-    onTrack?.(campaign.id, 'VIDEO_START');
-    try { await Linking.openURL(videoUrl); } catch { onTrack?.(campaign.id, 'ACTION_ERROR'); }
+    setVideoVisible(true);
   };
 
   const openAction = async () => {
@@ -236,6 +237,14 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
           <Text style={styles.immersiveFooter}>A message from ZannyPay</Text>
         </LinearGradient>
       </Modal>
+      {videoVisible ? (
+        <CampaignVideoModal
+          uri={videoUrl}
+          title={campaign.title}
+          onClose={() => setVideoVisible(false)}
+          onTrack={(type) => onTrack?.(campaign.id, type)}
+        />
+      ) : null}
     </Animated.View>
   );
 }
