@@ -18,6 +18,13 @@ export default function CampaignVideoModal({ uri, title, onClose, onTrack }) {
 
   useEffect(() => {
     let hasReportedStart = false;
+    let hasReportedFailure = false;
+    const reportFailure = () => {
+      if (hasReportedFailure) return;
+      hasReportedFailure = true;
+      setFailed(true);
+      onTrackRef.current?.('ASSET_ERROR');
+    };
     const playbackSubscription = player.addListener('playingChange', ({ isPlaying }) => {
       if (isPlaying && !hasReportedStart) {
         hasReportedStart = true;
@@ -25,17 +32,13 @@ export default function CampaignVideoModal({ uri, title, onClose, onTrack }) {
       }
     });
     const statusSubscription = player.addListener('statusChange', ({ status }) => {
-      if (status === 'error') {
-        setFailed(true);
-        onTrackRef.current?.('ASSET_ERROR');
-      }
+      if (status === 'error') reportFailure();
     });
 
     try {
       player.play();
     } catch {
-      setFailed(true);
-      onTrackRef.current?.('ASSET_ERROR');
+      reportFailure();
     }
 
     return () => {
