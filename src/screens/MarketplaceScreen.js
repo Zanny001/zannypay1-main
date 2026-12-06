@@ -108,6 +108,7 @@ export default function MarketplaceScreen({ navigation }) {
                 {listing.imageUrl ? <Image source={{ uri: listing.imageUrl }} resizeMode="cover" style={styles.listingImage}/> : <View style={[styles.listingImage, styles.listingImageFallback, { backgroundColor: theme.surfaceAlt }]}><Ionicons name={listing.kind === 'SERVICE' ? 'construct-outline' : 'cube-outline'} size={25} color={theme.primary}/></View>}
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={[styles.listingKind, { color: theme.primary }]}>{listing.kind} · {listing.category}</Text>
+                  <Text numberOfLines={1} style={[styles.listingMerchant, { color: theme.textMuted }]}>{listing.merchantProfile?.businessName || 'Approved merchant'}</Text>
                   <Text numberOfLines={2} style={[styles.listingTitle, { color: theme.text }]}>{listing.title}</Text>
                   <Text numberOfLines={2} style={[styles.listingDescription, { color: theme.textMuted }]}>{listing.description || listing.merchantProfile?.businessName}</Text>
                   <Text style={[styles.listingPrice, { color: theme.text }]}>{listing.price == null ? 'Price on enquiry' : new Intl.NumberFormat('en-NG', { style: 'currency', currency: listing.currency || 'NGN', maximumFractionDigits: 2 }).format(Number(listing.price))}</Text>
@@ -168,6 +169,7 @@ const styles = StyleSheet.create({
   listingImage: { width: 76, height: 88, borderRadius: 12 },
   listingImageFallback: { alignItems: 'center', justifyContent: 'center' },
   listingKind: { fontSize: 9, fontWeight: '800', letterSpacing: 0.5 },
+  listingMerchant: { fontSize: 9, marginTop: 2 },
   listingTitle: { fontSize: 13, fontWeight: '800', marginTop: 3 },
   listingDescription: { fontSize: 10, lineHeight: 15, marginTop: 3 },
   listingPrice: { fontSize: 12, fontWeight: '800', marginTop: 6 },
