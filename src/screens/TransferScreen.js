@@ -22,6 +22,7 @@ import { useWallet } from '../context/WalletContext';
 import { formatCurrency, formatDate } from '../utils/format';
 import { useAlert } from '../context/AlertContext';
 import { apiGet } from '../services/apiClient';
+import { maskReceiptIdentifier } from '../utils/receiptPrivacy';
 
 const QUICK_AMOUNTS = [500, 1000, 2000, 5000, 10000];
 
@@ -197,7 +198,13 @@ export default function TransferScreen({ navigation, route }) {
         if (active) setResolving(true);
         try {
           const result = await resolveRecipient(cleaned);
-          if (active && result.ok) setResolvedRecipient(result.recipient);
+          if (active && result.ok) {
+            setResolvedRecipient(result.recipient);
+          } else if (active) {
+            setBankLookupError(result?.error || 'No matching ZannyPay account was found.');
+          }
+        } catch (error) {
+          if (active) setBankLookupError(error.message || 'Could not verify this ZannyPay recipient.');
         } finally {
           if (active) setResolving(false);
         }
@@ -298,6 +305,10 @@ export default function TransferScreen({ navigation, route }) {
     }
     if (tab === 'bank' && (!resolvedRecipient?.verified || resolving)) {
       alert('Verify Account', 'Select a bank and enter a valid 10-digit account number. Wait for the account name to be confirmed before continuing.');
+      return;
+    }
+    if (tab === 'zanny' && (!resolvedRecipient || resolving)) {
+      alert('Verify Recipient', 'Enter a valid ZannyPay account number or phone number and wait for the recipient name to be confirmed before continuing.');
       return;
     }
     if (parseFloat(amount) > balance) {
@@ -480,9 +491,9 @@ export default function TransferScreen({ navigation, route }) {
           onChangeText={(value) => {
             setResolvedRecipient(null);
             setBankLookupError(null);
-            setAccount(value.replace(/\D/g, '').slice(0, tab === 'bank' ? 10 : 11));
+            setAccount(value.replace(/\D/g, '').slice(0, tab === 'bank' ? 10 : 13));
           }}
-          maxLength={tab === 'bank' ? 10 : 11}
+          maxLength={tab === 'bank' ? 10 : 13}
         />
 
         {resolving && (
@@ -491,7 +502,7 @@ export default function TransferScreen({ navigation, route }) {
             <Text style={[styles.resolveText, { color: theme.textMuted }]}>Looking up recipient…</Text>
           </View>
         )}
-        {!resolving && bankLookupError && tab === 'bank' && (
+        {!resolving && bankLookupError && (
           <View style={[styles.resolveBanner, { backgroundColor: `${theme.danger || '#dc2626'}15` }]}>
             <Ionicons name="alert-circle" size={16} color={theme.danger || '#dc2626'} />
             <Text style={[styles.resolveText, { color: theme.danger || '#dc2626' }]}>{bankLookupError}</Text>
@@ -509,6 +520,22 @@ export default function TransferScreen({ navigation, route }) {
             </Text>
             <Text style={[styles.verifiedRecipientFootnote, { color: theme.textMuted }]}>
               Confirm this name and account number carefully before any withdrawal.
+            </Text>
+          </View>
+        )}
+
+        {!resolving && tab === 'zanny' && resolvedRecipient && (
+          <View style={[styles.verifiedRecipientCard, { backgroundColor: theme.surface, borderColor: theme.success }]}>
+            <View style={styles.verifiedRecipientHeader}>
+              <Ionicons name="shield-checkmark" size={19} color={theme.success} />
+              <Text style={[styles.verifiedRecipientEyebrow, { color: theme.success }]}>ZANNYPAY RECIPIENT VERIFIED</Text>
+            </View>
+            <Text style={[styles.verifiedRecipientName, { color: theme.text }]}>{resolvedRecipient.name || 'ZannyPay recipient'}</Text>
+            <Text style={[styles.verifiedRecipientMeta, { color: theme.textMuted }]}>
+              ZannyPay account · {(resolvedRecipient.businessAccountNumber === account && resolvedRecipient.businessAccountNumber) || resolvedRecipient.accountNumber || maskReceiptIdentifier(resolvedRecipient.phone || account) || 'Verified account'}
+            </Text>
+            <Text style={[styles.verifiedRecipientFootnote, { color: theme.textMuted }]}>
+              Check the recipient name before confirming this transfer.
             </Text>
           </View>
         )}
