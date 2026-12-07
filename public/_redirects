@@ -1,2 +1,0 @@
-# Same-origin proxy for the Expo web build. Keeps the HttpOnly session cookie first-party.
-/api/v1/* https://zannypay-backend.onrender.com/api/v1/:splat 200!

@@ -105,6 +105,14 @@ export default function TransactionDetailScreen({ route, navigation }) {
   const [bankLogoFailed, setBankLogoFailed] = useState(false);
   const [brandLogoFailed, setBrandLogoFailed] = useState(false);
 
+  // React Navigation may reuse this receipt route for a different transaction.
+  // Refresh the displayed data whenever the route payload changes.
+  useEffect(() => {
+    if (route?.params?.txn && typeof route.params.txn === 'object') {
+      setDisplayTxn(route.params.txn);
+    }
+  }, [route?.params?.txn]);
+
   // Prisma Decimal fields serialize as strings over JSON — always coerce with Number().
   const amount = Number(displayTxn.amount ?? 0);
   const fee = Number(displayTxn.fee ?? 0);
