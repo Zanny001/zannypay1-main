@@ -45,21 +45,31 @@ async function loadSecureJSON(key, fallback = null) {
 async function saveSecureJSON(key, value) {
   if (Platform.OS === 'web') {
     await removeKey(key);
-    return;
+    return true;
   }
-  try {
-    if (value == null) {
+
+  if (value == null) {
+    try {
       await SecureStore.deleteItemAsync(key);
-    } else {
-      await SecureStore.setItemAsync(key, JSON.stringify(value));
+    } catch {
+      // Keep any legacy record intact if secure deletion cannot be confirmed.
+      return false;
     }
-  } catch {
-    // Server transaction history remains the recovery source if secure
-    // device storage is unavailable; never fall back to plaintext storage.
-  } finally {
-    // Remove any copy left by older app versions in AsyncStorage.
     await removeKey(key);
+    return true;
   }
+
+  // Do not discard the legacy recovery record until the encrypted write has
+  // succeeded and can be read back. A failed write must block a new purchase
+  // rather than silently losing its idempotency/fingerprint metadata.
+  const serialized = JSON.stringify(value);
+  await SecureStore.setItemAsync(key, serialized);
+  const persisted = await SecureStore.getItemAsync(key);
+  if (persisted !== serialized) {
+    throw new Error('Secure recovery storage could not be verified. Please retry before continuing.');
+  }
+  await removeKey(key);
+  return true;
 }
 
 async function loadTransferAttempt() {
@@ -77,6 +87,55 @@ async function loadTransferAttempt() {
   } else {
     await removeKey(STORAGE_KEYS.TRANSFER_ATTEMPT);
   }
+  return legacyAttempt;
+}
+
+/**
+ * VTpass recovery state contains a purchase fingerprint with the customer's
+ * biller identifier and phone number. Keep the full fingerprint in native
+ * SecureStore; on web persist only the opaque idempotency key and transaction
+ * identifiers. A restored web attempt without a fingerprint blocks new
+ * purchases until its server-side status is checked.
+ */
+async function saveVtpassAttempt(attempt) {
+  const key = STORAGE_KEYS.VTPASS_ATTEMPT;
+  if (!attempt) {
+    if (Platform.OS === 'web') await removeKey(key);
+    else await saveSecureJSON(key, null);
+    return;
+  }
+
+  if (Platform.OS === 'web') {
+    await saveJSON(key, {
+      key: attempt.key,
+      userId: attempt.userId,
+      transactionId: attempt.transactionId || null,
+    });
+    return;
+  }
+
+  await saveSecureJSON(key, attempt);
+}
+
+async function loadVtpassAttempt() {
+  const key = STORAGE_KEYS.VTPASS_ATTEMPT;
+  if (Platform.OS !== 'web') {
+    const secureAttempt = await loadSecureJSON(key, null);
+    if (secureAttempt) {
+      await removeKey(key);
+      return secureAttempt;
+    }
+  }
+
+  // Migrate any legacy plaintext fingerprint out of web/local storage or
+  // into native SecureStore. The full legacy value is returned for this
+  // session only; future web restores contain no customer identifier.
+  const legacyAttempt = await loadJSON(key, null);
+  if (!legacyAttempt) {
+    await removeKey(key);
+    return null;
+  }
+  await saveVtpassAttempt(legacyAttempt);
   return legacyAttempt;
 }
 
@@ -746,11 +805,11 @@ export function WalletProvider({ children }) {
 
   const purchaseVtpassBill = useCallback(async (payload) => {
     const fingerprint = buildVtpassPurchaseFingerprint(payload);
-    let attempt = vtpassAttemptRef.current || await loadJSON(STORAGE_KEYS.VTPASS_ATTEMPT, null);
+    let attempt = vtpassAttemptRef.current || await loadVtpassAttempt();
     if (attempt?.userId && attempt.userId !== user?.id) {
       attempt = null;
       vtpassAttemptRef.current = null;
-      await saveJSON(STORAGE_KEYS.VTPASS_ATTEMPT, null);
+      await saveVtpassAttempt(null);
     }
 
     // A request can time out after the backend has committed its reservation
@@ -765,10 +824,10 @@ export function WalletProvider({ children }) {
           attempt = { ...attempt, transactionId: recovered.transactionId };
           if (['completed', 'failed', 'reversed', 'refunded'].includes(recovered.status)) {
             vtpassAttemptRef.current = null;
-            await saveJSON(STORAGE_KEYS.VTPASS_ATTEMPT, null);
+            await saveVtpassAttempt(null);
           } else {
             vtpassAttemptRef.current = attempt;
-            await saveJSON(STORAGE_KEYS.VTPASS_ATTEMPT, attempt);
+            await saveVtpassAttempt(attempt);
           }
           await syncWallet();
           return { ok: true, data: recovered, idempotencyKey: attempt.key, recovered: true };
@@ -806,7 +865,7 @@ export function WalletProvider({ children }) {
       };
     }
     vtpassAttemptRef.current = attempt;
-    await saveJSON(STORAGE_KEYS.VTPASS_ATTEMPT, attempt);
+    await saveVtpassAttempt(attempt);
 
     try {
       const res = await apiPost('/wallet/bill-purchase', {
@@ -818,10 +877,10 @@ export function WalletProvider({ children }) {
         attempt = { ...attempt, transactionId: res.transactionId };
         if (['completed', 'failed', 'reversed', 'refunded'].includes(res.status)) {
           vtpassAttemptRef.current = null;
-          await saveJSON(STORAGE_KEYS.VTPASS_ATTEMPT, null);
+          await saveVtpassAttempt(null);
         } else {
           vtpassAttemptRef.current = attempt;
-          await saveJSON(STORAGE_KEYS.VTPASS_ATTEMPT, attempt);
+          await saveVtpassAttempt(attempt);
         }
         // The backend reserves the wallet debit and creates the pending
         // transaction before calling VTpass. Refresh immediately for pending
@@ -834,7 +893,7 @@ export function WalletProvider({ children }) {
       const definitiveRejection = isDefinitiveVtpassRejection(err?.status);
       if (definitiveRejection) {
         vtpassAttemptRef.current = null;
-        await saveJSON(STORAGE_KEYS.VTPASS_ATTEMPT, null);
+        await saveVtpassAttempt(null);
       }
       return {
         ok: false,
@@ -853,10 +912,10 @@ export function WalletProvider({ children }) {
       if (transactionId) {
         res = await apiGet(`/wallet/bill-transactions/${encodeURIComponent(transactionId)}`);
       } else {
-        attempt = vtpassAttemptRef.current || await loadJSON(STORAGE_KEYS.VTPASS_ATTEMPT, null);
+        attempt = vtpassAttemptRef.current || await loadVtpassAttempt();
         if (attempt?.userId && attempt.userId !== user?.id) {
           vtpassAttemptRef.current = null;
-          await saveJSON(STORAGE_KEYS.VTPASS_ATTEMPT, null);
+          await saveVtpassAttempt(null);
           return { ok: false, error: 'There is no recoverable pending purchase on this device.' };
         }
         if (!attempt?.key) {
@@ -870,17 +929,17 @@ export function WalletProvider({ children }) {
         }
         attempt = { ...attempt, transactionId: res.transactionId };
         vtpassAttemptRef.current = attempt;
-        await saveJSON(STORAGE_KEYS.VTPASS_ATTEMPT, attempt);
+        await saveVtpassAttempt(attempt);
       }
 
       // Provider status is authoritative even if a subsequent wallet refresh
       // is temporarily unavailable.
       await syncWallet().catch(() => {});
       if (['completed', 'failed', 'reversed', 'refunded'].includes(res?.status)) {
-        attempt = vtpassAttemptRef.current || await loadJSON(STORAGE_KEYS.VTPASS_ATTEMPT, null);
+        attempt = vtpassAttemptRef.current || await loadVtpassAttempt();
         if (attempt?.transactionId === res.transactionId) {
           vtpassAttemptRef.current = null;
-          await saveJSON(STORAGE_KEYS.VTPASS_ATTEMPT, null);
+          await saveVtpassAttempt(null);
         }
       }
       return { ok: true, data: res };
