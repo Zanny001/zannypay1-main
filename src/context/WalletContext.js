@@ -5,6 +5,7 @@ import { saveJSON, loadJSON, removeKey } from '../utils/storage';
 import { apiGet, apiPost, apiPatch, apiDelete, getSavedToken, saveToken, clearToken, generateIdempotencyKey } from '../services/apiClient';
 import { isDefinitiveVtpassRejection } from '../utils/vtpassPurchaseError';
 import { buildVtpassPurchaseFingerprint } from '../utils/vtpassPurchaseFingerprint';
+import { buildSignupOtpRequest, buildSignupOtpVerification } from '../utils/signupOtp';
 import { logLoginActivity } from '../utils/loginActivity';
 import { hasPendingWebLogout, markWebLogoutPending, clearWebLogoutPending } from '../utils/webLogoutIntent';
 import { SyncEngine } from '../services/SyncEngine';
@@ -404,6 +405,31 @@ export function WalletProvider({ children }) {
   const completeOnboarding = useCallback(async () => {
     setOnboarded(true);
     await saveJSON(STORAGE_KEYS.ONBOARDED, true);
+  }, []);
+
+  const requestSignupOtp = useCallback(async (phone) => {
+    try {
+      const res = await apiPost('/auth/otp/request', buildSignupOtpRequest(phone));
+      return res?.sent
+        ? { ok: true, data: res }
+        : { ok: false, error: res?.error || 'Could not send the verification code.' };
+    } catch (err) {
+      return { ok: false, error: err.message || 'Could not send the verification code.' };
+    }
+  }, []);
+
+  const verifySignupOtp = useCallback(async (phone, code) => {
+    try {
+      const res = await apiPost(
+        '/auth/otp/verify',
+        buildSignupOtpVerification(phone, code),
+      );
+      return res?.verified
+        ? { ok: true, data: res }
+        : { ok: false, error: res?.error || 'The verification code could not be confirmed.' };
+    } catch (err) {
+      return { ok: false, error: err.message || 'The verification code could not be confirmed.' };
+    }
   }, []);
 
   const signup = useCallback(async ({ name, email, phone, pin, referredByCode }) => {
@@ -1594,7 +1620,7 @@ export function WalletProvider({ children }) {
 
   const value = {
     loading, onboarded, completeOnboarding, user, isAuthenticated, token,
-    signup, login, logout, loginWithBiometricToken, balance, transactions,
+    signup, requestSignupOtp, verifySignupOtp, login, logout, loginWithBiometricToken, balance, transactions,
     transferMoney, getPendingTransferAttempt, verifyPendingTransfer, payBill, buyAirtime, fetchVtpassBillStatus, fetchVtpassServices, fetchVtpassVariations, verifyVtpassCustomer, purchaseVtpassBill, fetchVtpassBillTransaction, fundWallet, verifyFunding, getPendingFundingAttempt, syncWallet, recordInvoice,
     savingsGoals, createSavingsGoal, depositToSavings, withdrawFromSavings, savingsApy, lastInterestEarned,
     loan, creditLimit, requestLoan, repayLoan,
