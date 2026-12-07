@@ -95,8 +95,8 @@ export default function TransactionDetailScreen({ route, navigation }) {
   const { alert } = useAlert();
   const { theme, scheme } = useTheme();
   const { user, createDispute, fetchVtpassBillTransaction } = useWallet();
-  const txn = route?.params?.txn && typeof route.params.txn === 'object' ? route.params.txn : {};
-  const [displayTxn, setDisplayTxn] = useState(txn);
+  const txn = route?.params?.txn && typeof route.params.txn === 'object' ? route.params.txn : null;
+  const [displayTxn, setDisplayTxn] = useState(txn || {});
   const receiptRef = useRef(null);
   const [sharing, setSharing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -104,6 +104,12 @@ export default function TransactionDetailScreen({ route, navigation }) {
   const [resolvedBankLogoUri, setResolvedBankLogoUri] = useState(null);
   const [bankLogoFailed, setBankLogoFailed] = useState(false);
   const [brandLogoFailed, setBrandLogoFailed] = useState(false);
+
+  // React Navigation may reuse this receipt route for a different transaction.
+  // Refresh the displayed data whenever the route payload changes.
+  useEffect(() => {
+    setDisplayTxn(txn || {});
+  }, [txn]);
 
   // Prisma Decimal fields serialize as strings over JSON — always coerce with Number().
   const amount = Number(displayTxn.amount ?? 0);
