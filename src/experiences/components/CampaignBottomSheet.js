@@ -5,13 +5,14 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import CampaignVideoModal from './CampaignVideoModal';
-import { haptic } from '../../theme/motion';
+import { haptic, useReduceMotion } from '../../theme/motion';
 
 export default function CampaignBottomSheet({
   visible, campaign, asset, assetFailed, videoUrl, actionUrl,
   onClose, onTrack, onAssetError,
 }) {
   const [videoVisible, setVideoVisible] = useState(false);
+  const reduceMotion = useReduceMotion();
 
   useEffect(() => {
     if (!visible) setVideoVisible(false);
@@ -42,7 +43,7 @@ export default function CampaignBottomSheet({
       <Modal
         visible={visible}
         transparent
-        animationType="slide"
+        animationType={reduceMotion ? "none" : "slide"}
         statusBarTranslucent
         onRequestClose={onClose}
       >
