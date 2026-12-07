@@ -19,17 +19,22 @@ import { colors, gradients } from '../theme/colors';
 import { fonts } from '../theme/fonts';
 import { useWallet } from '../context/WalletContext';
 import { useAlert } from '../context/AlertContext';
+import { isValidSignupOtpCode } from '../utils/signupOtp';
 
-const STEPS = ['Your Details', 'Secure Your Account', 'Almost Done'];
+const STEPS = ['Your Details', 'Verify Phone', 'Secure Your Account', 'Almost Done'];
 
 export default function SignupScreen({ navigation }) {
   const { alert } = useAlert();
-  const { signup } = useWallet();
+  const { signup, requestSignupOtp, verifySignupOtp } = useWallet();
 
   const [step, setStep] = useState(0);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
+  const [otp, setOtp] = useState('');
+  const [otpRequested, setOtpRequested] = useState(false);
+  const [verifiedPhone, setVerifiedPhone] = useState('');
+  const [otpLoading, setOtpLoading] = useState(false);
   const [pin, setPin] = useState('');
   const [confirmPin, setConfirmPin] = useState('');
   const [referralCode, setReferralCode] = useState('');
@@ -49,7 +54,7 @@ export default function SignupScreen({ navigation }) {
 
   const isValidEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 
-  const goNext = () => {
+  const goNext = async () => {
     if (step === 0) {
       if (!name.trim()) {
         alert('Name required', 'Please enter your full name.', null, { type: 'warning' });
@@ -65,10 +70,52 @@ export default function SignupScreen({ navigation }) {
         alert('Email required', 'Please enter a valid email address.', null, { type: 'warning' });
         return;
       }
+      const normalizedPhone = phone.trim();
+      if (verifiedPhone === normalizedPhone) {
+        setStep(1);
+        return;
+      }
+      setOtpLoading(true);
+      const result = await requestSignupOtp(normalizedPhone);
+      setOtpLoading(false);
+      if (!result?.ok) {
+        alert('Could not send code', result?.error || 'Please check the phone number and try again.', null, { type: 'error' });
+        return;
+      }
+      setOtp('');
+      setOtpRequested(true);
+      setVerifiedPhone('');
       setStep(1);
       return;
     }
+
     if (step === 1) {
+      const normalizedPhone = phone.trim();
+      if (verifiedPhone === normalizedPhone) {
+        setStep(2);
+        return;
+      }
+      if (!otpRequested) {
+        alert('Request a code', 'Send a verification code to your phone before continuing.', null, { type: 'warning' });
+        return;
+      }
+      if (!isValidSignupOtpCode(otp)) {
+        alert('Invalid code', 'Enter the six-digit verification code sent to your phone.', null, { type: 'warning' });
+        return;
+      }
+      setOtpLoading(true);
+      const result = await verifySignupOtp(normalizedPhone, otp);
+      setOtpLoading(false);
+      if (!result?.ok) {
+        alert('Verification failed', result?.error || 'Check the code and try again.', null, { type: 'error' });
+        return;
+      }
+      setVerifiedPhone(normalizedPhone);
+      setStep(2);
+      return;
+    }
+
+    if (step === 2) {
       if (pin.length !== 4) {
         alert('PIN required', 'Create a 4-digit transaction PIN.', null, { type: 'warning' });
         return;
@@ -77,8 +124,7 @@ export default function SignupScreen({ navigation }) {
         alert("PINs don't match", 'Please make sure both PINs are identical.', null, { type: 'warning' });
         return;
       }
-      setStep(2);
-      return;
+      setStep(3);
     }
   };
 
@@ -90,12 +136,41 @@ export default function SignupScreen({ navigation }) {
     setStep(step - 1);
   };
 
+  const handleResendOtp = async () => {
+    const normalizedPhone = phone.trim();
+    if (!normalizedPhone) return;
+    setOtpLoading(true);
+    const result = await requestSignupOtp(normalizedPhone);
+    setOtpLoading(false);
+    if (!result?.ok) {
+      alert('Could not resend code', result?.error || 'Please wait before requesting another code.', null, { type: 'error' });
+      return;
+    }
+    setOtp('');
+    setOtpRequested(true);
+    setVerifiedPhone('');
+    alert('Code sent', 'A new verification code has been sent to your phone.', null, { type: 'success' });
+  };
+
   const handleSignup = async () => {
+    const normalizedPhone = phone.trim();
+    if (verifiedPhone !== normalizedPhone) {
+      alert('Verify your phone', 'Please verify ownership of your phone number before creating your account.', null, { type: 'warning' });
+      setStep(1);
+      return;
+    }
     setLoading(true);
-    const res = await signup({ name, email, phone, pin, referredByCode: referralCode });
+    const res = await signup({ name, email, phone: normalizedPhone, pin, referredByCode: referralCode });
     setLoading(false);
     if (!res.ok) {
-      alert('Sign up failed', res.error || 'Something went wrong. Please try again.', null, { type: 'error' });
+      const message = res.error || 'Something went wrong. Please try again.';
+      if (/phone verification is required|verified code|code has expired/i.test(message)) {
+        setOtp('');
+        setOtpRequested(false);
+        setVerifiedPhone('');
+        setStep(1);
+      }
+      alert('Sign up failed', message, null, { type: 'error' });
     }
   };
 
@@ -150,12 +225,53 @@ export default function SignupScreen({ navigation }) {
                 </View>
                 <View style={styles.inputWrap}>
                   <Ionicons name="call-outline" size={18} color={colors.textMuted} style={styles.inputIcon} />
-                  <TextInput style={styles.input} placeholder="Phone number" placeholderTextColor={colors.textMuted} value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={11} />
+                  <TextInput style={styles.input} placeholder="Phone number" placeholderTextColor={colors.textMuted} value={phone} onChangeText={(value) => {
+                    setPhone(value);
+                    if (value.trim() !== verifiedPhone) {
+                      setOtp('');
+                      setOtpRequested(false);
+                      setVerifiedPhone('');
+                    }
+                  }} keyboardType="phone-pad" maxLength={11} />
                 </View>
               </>
             )}
 
             {step === 1 && (
+              <>
+                <Text style={styles.stepSubtitle}>
+                  {verifiedPhone === phone.trim()
+                    ? `Phone number ${phone.trim()} has been verified.`
+                    : `Enter the six-digit code sent to ${phone.trim()} to confirm that this number belongs to you.`}
+                </Text>
+
+                {verifiedPhone !== phone.trim() && (
+                  <>
+                    <View style={styles.inputWrap}>
+                      <Ionicons name="shield-checkmark-outline" size={18} color={colors.textMuted} style={styles.inputIcon} />
+                      <TextInput
+                        style={styles.input}
+                        placeholder="6-digit verification code"
+                        placeholderTextColor={colors.textMuted}
+                        value={otp}
+                        onChangeText={(value) => setOtp(value.replace(/[^0-9]/g, '').slice(0, 6))}
+                        keyboardType="number-pad"
+                        maxLength={6}
+                        textContentType="oneTimeCode"
+                        autoComplete="sms-otp"
+                      />
+                    </View>
+                    <TouchableOpacity onPress={handleResendOtp} disabled={otpLoading} style={{ alignSelf: 'flex-start', paddingVertical: 10, opacity: otpLoading ? 0.55 : 1 }}>
+                      <Text style={[styles.loginTextBold, { fontSize: 13 }]}>
+                        {otpRequested ? 'Resend verification code' : 'Send verification code'}
+                      </Text>
+                    </TouchableOpacity>
+                  </>
+                )}
+              </>
+            )}
+
+            {step === 2 && (
               <>
                 <Text style={styles.stepSubtitle}>Choose a 4-digit PIN. You'll use this to confirm every transaction.</Text>
 
@@ -194,7 +310,7 @@ export default function SignupScreen({ navigation }) {
               </>
             )}
 
-            {step === 2 && (
+            {step === 3 && (
               <>
                 <Text style={styles.stepSubtitle}>Have a referral code? Add it below to help a friend earn rewards.</Text>
 
@@ -229,9 +345,9 @@ export default function SignupScreen({ navigation }) {
           </Animated.View>
 
           <GradientButton
-            title={step === 2 ? 'Create Account' : 'Continue'}
-            onPress={step === 2 ? handleSignup : goNext}
-            loading={loading}
+            title={step === 3 ? 'Create Account' : step === 0 ? 'Send verification code' : step === 1 && verifiedPhone !== phone.trim() ? 'Verify & Continue' : 'Continue'}
+            onPress={step === 3 ? handleSignup : goNext}
+            loading={loading || otpLoading}
             style={{ marginTop: 28 }}
           />
 
