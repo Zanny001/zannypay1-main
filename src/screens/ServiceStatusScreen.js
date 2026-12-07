@@ -41,18 +41,29 @@ export default function ServiceStatusScreen({ navigation }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [bankNetwork, setBankNetwork] = useState(null);
+  const [bankNetworkError, setBankNetworkError] = useState('');
 
   const loadStatus = useCallback(async () => {
     setLoading(true);
     setError('');
-    try {
-      const result = await apiGet('/system/integrations/status');
-      setData(result);
-    } catch (err) {
-      setError(err?.message || 'Could not load service availability.');
-    } finally {
-      setLoading(false);
+    const [integrationResult, networkResult] = await Promise.allSettled([
+      apiGet('/system/integrations/status'),
+      apiGet('/wallet/bank-network-status'),
+    ]);
+    if (integrationResult.status === 'fulfilled') {
+      setData(integrationResult.value);
+    } else {
+      setError(integrationResult.reason?.message || 'Could not load service availability.');
     }
+    if (networkResult.status === 'fulfilled') {
+      setBankNetwork(networkResult.value);
+      setBankNetworkError('');
+    } else {
+      setBankNetwork(null);
+      setBankNetworkError(networkResult.reason?.message || 'Bank network status could not be checked.');
+    }
+    setLoading(false);
   }, []);
 
   useEffect(() => {
@@ -82,6 +93,31 @@ export default function ServiceStatusScreen({ navigation }) {
           </View>
           <Text style={{ color: theme.textMuted, lineHeight: 19, fontSize: 13 }}>
             Configuration status only. “Configured” does not prove provider approval, successful delivery, or live transaction capability. We only mark a service ready after its real-world checks pass.
+          </Text>
+        </View>
+
+        <View style={{ backgroundColor: theme.surface, borderRadius: 16, padding: 16, marginBottom: 16 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Ionicons name="business-outline" size={20} color={theme.primary} />
+              <Text style={{ color: theme.text, fontWeight: '700', marginLeft: 9 }}>Bank provider network</Text>
+            </View>
+            <View style={{ backgroundColor: bankNetwork?.status === 'operational' ? '#E7F7EF' : bankNetwork?.status === 'degraded' ? '#FFF4DF' : '#FDECEC', borderRadius: 20, paddingHorizontal: 10, paddingVertical: 5 }}>
+              <Text style={{ color: bankNetwork?.status === 'operational' ? '#168A62' : bankNetwork?.status === 'degraded' ? '#A66A00' : '#B42318', fontSize: 11, fontWeight: '700' }}>
+                {bankNetwork?.status === 'operational' ? 'ACTIVE' : bankNetwork?.status === 'degraded' ? 'SLOW' : 'UNAVAILABLE'}
+              </Text>
+            </View>
+          </View>
+          <Text style={{ color: theme.textMuted, fontSize: 12, lineHeight: 18, marginTop: 9 }}>
+            {bankNetwork?.message || bankNetworkError || 'Checking Paystack bank-directory connectivity…'}
+          </Text>
+          {bankNetwork?.latencyMs != null ? (
+            <Text style={{ color: theme.textMuted, fontSize: 12, marginTop: 7 }}>
+              Provider response: {bankNetwork.latencyMs} ms · Checked {new Date(bankNetwork.checkedAt).toLocaleTimeString()}
+            </Text>
+          ) : null}
+          <Text style={{ color: theme.textMuted, fontSize: 11, lineHeight: 16, marginTop: 8 }}>
+            This verifies ZannyPay’s bank-directory provider connection. It does not independently probe every bank’s core banking network.
           </Text>
         </View>
 
