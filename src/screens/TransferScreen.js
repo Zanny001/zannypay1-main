@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react'
 import {
   View,
   Text,
+  Image,
   TextInput,
   StyleSheet,
   SafeAreaView,
@@ -191,7 +192,7 @@ export default function TransferScreen({ navigation, route }) {
         } finally {
           if (active) setResolving(false);
         }
-      }, 500);
+      }, 300);
     } else {
       if (cleaned.length < 10) return () => { active = false; };
       resolveDebounceRef.current = setTimeout(async () => {
@@ -208,7 +209,7 @@ export default function TransferScreen({ navigation, route }) {
         } finally {
           if (active) setResolving(false);
         }
-      }, 500);
+      }, 300);
     }
 
     return () => {
@@ -266,7 +267,11 @@ export default function TransferScreen({ navigation, route }) {
   const handleTabSwitch = (newTab) => {
     setTab(newTab);
     setSubTab('recent');
-    if (newTab !== 'bank') setBankCode('');
+    setBankCode('');
+    setResolvedRecipient(null);
+    setBankLookupError(null);
+    if (newTab === 'bank' && bank === 'ZannyPay') setBank('');
+    if (newTab === 'zanny') setBank('ZannyPay');
   };
 
   const focusAmountField = () => {
@@ -489,9 +494,17 @@ export default function TransferScreen({ navigation, route }) {
           keyboardType="number-pad"
           value={account}
           onChangeText={(value) => {
+            const cleaned = value.replace(/\D/g, '').slice(0, tab === 'bank' ? 10 : 13);
             setResolvedRecipient(null);
             setBankLookupError(null);
-            setAccount(value.replace(/\D/g, '').slice(0, tab === 'bank' ? 10 : 13));
+            setAccount(cleaned);
+            // A 10-digit Nigerian account number does not encode its bank.
+            // Present the registered bank directory immediately so the user
+            // can choose the correct institution before name resolution.
+            if (tab === 'bank' && cleaned.length === 10 && !bankCode) {
+              setSearchQuery('');
+              setBankModalVisible(true);
+            }
           }}
           maxLength={tab === 'bank' ? 10 : 13}
         />
@@ -672,6 +685,28 @@ export default function TransferScreen({ navigation, route }) {
             data={filteredBanks}
             keyExtractor={(item) => item.code}
             showsVerticalScrollIndicator={false}
+            ListHeaderComponent={() => (
+              <TouchableOpacity
+                style={[styles.modalBankRow, { borderBottomColor: theme.surface }]}
+                onPress={() => {
+                  setResolvedRecipient(null);
+                  setBankLookupError(null);
+                  setTab('zanny');
+                  setBank('ZannyPay');
+                  setBankCode('');
+                  setBankModalVisible(false);
+                  setSearchQuery('');
+                }}
+              >
+                <View style={[styles.modalBankIcon, { backgroundColor: theme.primary }]}>
+                  <Text style={[styles.modalBankIconText, { color: '#FFFFFF' }]}>Z</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.modalBankText, { color: theme.text }]}>ZannyPay</Text>
+                  <Text style={{ color: theme.textMuted, fontSize: 11, marginTop: 2 }}>Internal wallet transfer</Text>
+                </View>
+              </TouchableOpacity>
+            )}
             renderItem={({ item }) => (
               <TouchableOpacity
                 style={[styles.modalBankRow, { borderBottomColor: theme.surface }]}
@@ -684,8 +719,12 @@ export default function TransferScreen({ navigation, route }) {
                   setSearchQuery('');
                 }}
               >
-                <View style={[styles.modalBankIcon, { backgroundColor: theme.surfaceAlt }]}>
-                  <Text style={[styles.modalBankIconText, { color: theme.text }]}>{item.name.charAt(0)}</Text>
+                <View style={[styles.modalBankIcon, { backgroundColor: theme.surfaceAlt, overflow: 'hidden' }]}>
+                  {item.logoUrl ? (
+                    <Image source={{ uri: item.logoUrl }} style={{ width: 30, height: 30 }} resizeMode="contain" />
+                  ) : (
+                    <Text style={[styles.modalBankIconText, { color: theme.text }]}>{item.name.split(/\\s+/).slice(0, 2).map((part) => part.charAt(0)).join('').toUpperCase()}</Text>
+                  )}
                 </View>
                 <Text style={[styles.modalBankText, { color: theme.text }]} >{item.name}</Text>
               </TouchableOpacity>
