@@ -172,7 +172,7 @@ export default function BillsScreen({ navigation, route }) {
     }
     const data = unwrap(result.data);
     const details = data?.Customer_Name || data?.customer_name || data?.name || data?.account_name || data?.customerName;
-    if (!isVtpassBillerConfirmed(result.data?.code)) {
+    if (!isVtpassBillerConfirmed(result.data)) {
       setVerifiedCustomer(null);
       alert('Verification unsuccessful', result.data?.response_description || 'The provider did not confirm this account.', null, { type: 'error' });
       return;
