@@ -681,6 +681,28 @@ export default function TransferScreen({ navigation, route }) {
             data={filteredBanks}
             keyExtractor={(item) => item.code}
             showsVerticalScrollIndicator={false}
+            ListHeaderComponent={() => (
+              <TouchableOpacity
+                style={[styles.modalBankRow, { borderBottomColor: theme.surface }]}
+                onPress={() => {
+                  setResolvedRecipient(null);
+                  setBankLookupError(null);
+                  setTab('zanny');
+                  setBank('ZannyPay');
+                  setBankCode('');
+                  setBankModalVisible(false);
+                  setSearchQuery('');
+                }}
+              >
+                <View style={[styles.modalBankIcon, { backgroundColor: theme.primary }]}>
+                  <Text style={[styles.modalBankIconText, { color: '#FFFFFF' }]}>Z</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.modalBankText, { color: theme.text }]}>ZannyPay</Text>
+                  <Text style={{ color: theme.textMuted, fontSize: 11, marginTop: 2 }}>Internal wallet transfer</Text>
+                </View>
+              </TouchableOpacity>
+            )}
             renderItem={({ item }) => (
               <TouchableOpacity
                 style={[styles.modalBankRow, { borderBottomColor: theme.surface }]}
