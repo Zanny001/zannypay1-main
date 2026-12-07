@@ -612,7 +612,7 @@ export default function TransferScreen({ navigation, route }) {
           <View style={[styles.payoutNotice, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <Ionicons name="information-circle-outline" size={18} color={theme.textMuted} />
             <Text style={[styles.payoutNoticeText, { color: theme.textMuted }]}>
-              Account-name verification is available. External bank withdrawals will become available after a payout provider is approved and connected. No money will be debited before then.
+              Account-name verification is available. External transfers depend on active Paystack payout access and provider approval. If a transfer is pending, check its status before retrying; never submit a second payout for the same payment.
             </Text>
           </View>
         )}
