@@ -12,7 +12,7 @@ export function getInternalTransferRecipientName(transaction = {}) {
     : '';
   if (explicitName) return explicitName;
   const title = String(transaction.title || '').trim();
-  const match = title.match(/^Transfer to\\s+(.+)$/i);
+  const match = title.match(/^Transfer to\s+(.+)$/i);
   return match?.[1]?.trim() || null;
 }
 
