@@ -26,6 +26,7 @@ import { buildReceiptTimeline } from '../utils/receiptTimeline';
 import { canRefreshVtpassTransaction } from '../utils/vtpassStatusRefresh';
 import { useTheme } from '../context/ThemeContext';
 import { getBankIdentity, isTrustedBankLogoUrl, resolveNigerianBankLogo } from '../utils/bankBranding';
+import { isInternalZannyTransfer, getInternalTransferRecipientName, getInternalTransferRecipientIdentifier } from '../utils/internalTransferReceipt';
 
 const BRAND_LOGO = require('../../assets/icon.png');
 const ReceiptCapture = Platform.OS === 'web' ? View : ViewShot;
@@ -136,18 +137,22 @@ export default function TransactionDetailScreen({ route, navigation }) {
 
   const category = String(displayTxn.category || '').toLowerCase();
   const isExternalBankTransfer = category === 'external_bank_transfer';
+  const isInternalTransfer = isInternalZannyTransfer(displayTxn);
   const hasVtpassReference = Boolean(displayTxn.providerRequestId || displayTxn.providerServiceId);
   const canRefreshProviderStatus = canRefreshVtpassTransaction(displayTxn);
   const isVtpassTransaction = hasVtpassReference ||
     ['airtime', 'data', 'bill_payment'].includes(category);
-  const recipientName = displayTxn.recipientName ||
-    (isExternalBankTransfer ? String(displayTxn.title || '').replace(/^Bank transfer to\s*/i, '').trim() : '') ||
-    'N/A';
+  const recipientName = isInternalTransfer
+    ? getInternalTransferRecipientName(displayTxn)
+    : (displayTxn.recipientName ||
+      (isExternalBankTransfer ? String(displayTxn.title || '').replace(/^Bank transfer to\s*/i, '').trim() : '') || 'N/A');
   const bankIdentity = getBankIdentity(displayTxn);
-  const recipientBank = isExternalBankTransfer ? bankIdentity.name : null;
-  const recipientAccountRaw = isExternalBankTransfer
-    ? (displayTxn.recipientAccount || displayTxn.accountNumber || null)
-    : (displayTxn.customerIdentifier || displayTxn.customer || null);
+  const recipientBank = isInternalTransfer ? 'ZannyPay' : (isExternalBankTransfer ? bankIdentity.name : null);
+  const recipientAccountRaw = isInternalTransfer
+    ? getInternalTransferRecipientIdentifier(displayTxn)
+    : (isExternalBankTransfer
+      ? (displayTxn.recipientAccount || displayTxn.accountNumber || null)
+      : (displayTxn.customerIdentifier || displayTxn.customer || null));
   const recipientAccount = maskReceiptIdentifier(recipientAccountRaw);
   const payerAccount = maskReceiptIdentifier(user?.accountNumber);
   const providerName = formatProviderName(displayTxn.serviceProvider || displayTxn.providerServiceId ||
@@ -160,7 +165,7 @@ export default function TransactionDetailScreen({ route, navigation }) {
   const rawBankLogoUri = bankIdentity.logoUrl;
   const bankCode = bankIdentity.code || String(displayTxn.subtitle || '').match(/^(\d{2,8})/)?.[1] || '';
   const bankLogoUri = isTrustedBankLogoUrl(rawBankLogoUri) ? rawBankLogoUri : resolvedBankLogoUri;
-  const bankMonogram = String(recipientBank || 'Bank').trim().slice(0, 2).toUpperCase();
+  const bankMonogram = isInternalTransfer ? 'ZP' : String(recipientBank || 'Bank').trim().slice(0, 2).toUpperCase();
 
   useEffect(() => {
     let active = true;
@@ -270,7 +275,7 @@ export default function TransactionDetailScreen({ route, navigation }) {
           <div class="date">${escapeHtml(formatDate(transactionTimestamp))}</div>
           <div class="dashed"></div>
           <div class="row"><span class="label">Transaction Type</span><span class="value">${escapeHtml(transactionType)}</span></div>
-          ${isExternalBankTransfer ? `<div class="row"><span class="label">Beneficiary</span><span class="value">${escapeHtml(recipientName)}</span></div><div class="row"><span class="label">Bank</span><span class="bank-identity">${pdfBankLogoUri ? `<img class="bank-logo" src="${escapeHtml(bankLogoDataUri || pdfBankLogoUri)}" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex'"/><span class="bank-mark" style="display:none">${escapeHtml(bankMonogram)}</span>` : `<span class="bank-mark">${escapeHtml(bankMonogram)}</span>`}${escapeHtml(recipientBank || 'Bank transfer')}</span></div>${recipientAccount ? `<div class="row"><span class="label">Account number</span><span class="value">${escapeHtml(recipientAccount)}</span></div>` : ''}` : ''}
+          ${(isExternalBankTransfer || isInternalTransfer) ? `<div class="row"><span class="label">Beneficiary</span><span class="value">${escapeHtml(recipientName)}</span></div><div class="row"><span class="label">Bank</span><span class="bank-identity">${pdfBankLogoUri ? `<img class="bank-logo" src="${escapeHtml(bankLogoDataUri || pdfBankLogoUri)}" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex'"/><span class="bank-mark" style="display:none">${escapeHtml(bankMonogram)}</span>` : `<span class="bank-mark">${escapeHtml(bankMonogram)}</span>`}${escapeHtml(recipientBank || 'Bank transfer')}</span></div>${recipientAccount ? `<div class="row"><span class="label">Account number</span><span class="value">${escapeHtml(recipientAccount)}</span></div>` : ''}` : ''}
           ${isVtpassTransaction ? `<div class="row"><span class="label">Service provider</span><span class="value">${escapeHtml(providerName || 'Service provider')}</span></div><div class="row"><span class="label">Product / service</span><span class="value">${escapeHtml(providerService)}</span></div>${recipientAccount ? `<div class="row"><span class="label">Customer / recipient</span><span class="value">${escapeHtml(recipientAccount)}</span></div>` : ''}` : ''}
           <div class="row"><span class="label">Reference</span><span class="value">${escapeHtml(reference)}</span></div>
           ${providerReference ? `<div class="row"><span class="label">Provider reference</span><span class="value">${escapeHtml(providerReference)}</span></div>` : ''}
@@ -314,7 +319,7 @@ export default function TransactionDetailScreen({ route, navigation }) {
   const handleSaveDocument = async () => {
     try {
       setSaving(true);
-      const pdfBankLogoUri = bankLogoUri || (isExternalBankTransfer ? await resolveNigerianBankLogo(recipientBank, bankCode) : null);
+      const pdfBankLogoUri = isInternalTransfer ? BRAND_LOGO_PRINT_URI : (bankLogoUri || (isExternalBankTransfer ? await resolveNigerianBankLogo(recipientBank, bankCode) : null));
       // Resolve the bundled brand asset locally before printing. Remote image
       // loading is unreliable in native print WebViews, so embed both logos as
       // data URIs in the HTML document whenever available.
@@ -443,7 +448,7 @@ export default function TransactionDetailScreen({ route, navigation }) {
                 <Text style={[styles.detailValue, { color: theme.text }]}>{transactionType}</Text>
               </View>
 
-              {isExternalBankTransfer && (
+              {(isExternalBankTransfer || isInternalTransfer) && (
                 <>
                   <View style={[styles.detailRow, { borderBottomColor: theme.border }]}>
                     <Text style={[styles.detailLabel, { color: theme.textMuted }]}>Beneficiary</Text>
@@ -452,8 +457,8 @@ export default function TransactionDetailScreen({ route, navigation }) {
                   <View style={[styles.detailRow, { borderBottomColor: theme.border }]}>
                     <Text style={[styles.detailLabel, { color: theme.textMuted }]}>Destination bank</Text>
                     <View style={styles.bankIdentity}>
-                      {bankLogoUri && !bankLogoFailed ? (
-                        <Image source={{ uri: bankLogoUri }} style={styles.bankLogo} resizeMode="contain" onError={() => setBankLogoFailed(true)} accessibilityLabel={`${recipientBank || 'Recipient bank'} logo`} />
+                      {(isInternalTransfer || bankLogoUri) && !bankLogoFailed ? (
+                        <Image source={isInternalTransfer ? BRAND_LOGO : { uri: bankLogoUri }} style={styles.bankLogo} resizeMode="contain" onError={() => setBankLogoFailed(true)} accessibilityLabel={`${recipientBank || 'Recipient bank'} logo`} />
                       ) : (
                         <View style={[styles.bankLogoFallback, { backgroundColor: theme.surfaceAlt }]}>
                           <Text style={[styles.bankMonogram, { color: theme.primary }]}>{bankMonogram}</Text>
