@@ -16,5 +16,5 @@ export function buildSignupOtpVerification(phone, code) {
 }
 
 export function isValidSignupOtpCode(code) {
-  return /^\\d{6}$/.test(String(code || '').trim());
+  return /^[0-9]{6}$/.test(String(code || '').trim());
 }
