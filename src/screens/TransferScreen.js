@@ -50,6 +50,7 @@ export default function TransferScreen({ navigation, route }) {
   const [showPinModal, setShowPinModal] = useState(false);
   const [successInfo, setSuccessInfo] = useState(null); // { message, txn } while the success modal is shown
   const [loading, setLoading] = useState(false);
+  const [transferStage, setTransferStage] = useState('preparing');
   const [pendingTransfer, setPendingTransfer] = useState(null);
   const [checkingTransfer, setCheckingTransfer] = useState(false);
 
@@ -60,6 +61,20 @@ export default function TransferScreen({ navigation, route }) {
   const tabAnim = useRef(new Animated.Value(0)).current;
   // Animated fade for whichever list (recent/saved) is showing
   const listFade = useRef(new Animated.Value(1)).current;
+  const pulseAnim = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    if (!loading) {
+      pulseAnim.setValue(1);
+      return undefined;
+    }
+    const pulse = Animated.loop(Animated.sequence([
+      Animated.timing(pulseAnim, { toValue: 1.12, duration: 650, useNativeDriver: true }),
+      Animated.timing(pulseAnim, { toValue: 1, duration: 650, useNativeDriver: true }),
+    ]));
+    pulse.start();
+    return () => pulse.stop();
+  }, [loading, pulseAnim]);
 
   // Real saved recipients (from the backend-persisted Beneficiary model —
   // see WalletContext) and real recent transfers (derived from actual
@@ -335,16 +350,25 @@ export default function TransferScreen({ navigation, route }) {
     }
 
     setLoading(true);
-    const res = await transferMoney({
-      recipientAccount: account,
-      bank: tab === 'zanny' ? 'ZannyPay' : bank,
-      bankCode: tab === 'bank' ? bankCode : undefined,
-      recipientName: resolvedRecipient?.name,
-      amount,
-      note,
-      pin,
-    });
-    setLoading(false);
+    setTransferStage('preparing');
+    let res;
+    try {
+      res = await transferMoney({
+        recipientAccount: account,
+        bank: tab === 'zanny' ? 'ZannyPay' : bank,
+        bankCode: tab === 'bank' ? bankCode : undefined,
+        recipientName: resolvedRecipient?.name,
+        amount,
+        note,
+        pin,
+        onProgress: setTransferStage,
+      });
+    } catch (error) {
+      res = { ok: false, error: error?.message || 'The transfer could not be confirmed.' };
+    } finally {
+      setLoading(false);
+      setTransferStage('preparing');
+    }
     setShowPinModal(false);
     setPin('');
 
@@ -769,7 +793,35 @@ export default function TransferScreen({ navigation, route }) {
             />
 
             <GradientButton title="Confirm & Send" onPress={handleConfirmTransfer} loading={loading} style={{ marginTop: 25 }} />
-            <TouchableOpacity style={styles.cancelBtn} onPress={() => { setShowPinModal(false); setPin(''); }}>
+            {loading ? (
+              <View style={[styles.zannyPulseCard, { backgroundColor: theme.background, borderColor: '#22B8E6' }]}>
+                <Animated.View style={[styles.zannyPulseOrb, { transform: [{ scale: pulseAnim }] }]}>
+                  <Ionicons name="flash" size={22} color="#FFFFFF" />
+                </Animated.View>
+                <View style={styles.zannyPulseCopy}>
+                  <Text style={[styles.zannyPulseTitle, { color: theme.text }]} accessibilityLiveRegion="polite">
+                    {transferStage === 'sending'
+                      ? 'Sending transfer securely'
+                      : transferStage === 'checking'
+                        ? 'Checking bank confirmation'
+                        : transferStage === 'refreshing'
+                          ? 'Updating your wallet'
+                          : 'Securing your transfer'}
+                  </Text>
+                  <Text style={[styles.zannyPulseSubtitle, { color: theme.textMuted }]}>
+                    {transferStage === 'sending'
+                      ? 'Your payment instruction is being submitted'
+                      : transferStage === 'checking'
+                        ? 'Waiting for the provider response'
+                        : transferStage === 'refreshing'
+                          ? 'Refreshing your transaction and balance'
+                          : 'Protecting this request against duplicate payments'}
+                  </Text>
+                </View>
+                <ActivityIndicator size="small" color="#22B8E6" />
+              </View>
+            ) : null}
+            <TouchableOpacity style={styles.cancelBtn} disabled={loading} onPress={() => { setShowPinModal(false); setPin(''); }}>
               <Text style={[styles.cancelBtnText, { color: theme.textMuted }]}>Cancel</Text>
             </TouchableOpacity>
           </View>
@@ -871,6 +923,11 @@ const styles = StyleSheet.create({
   pinModalCard: { borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 30, paddingBottom: 50 },
   pinModalTitle: { fontSize: 22, fontWeight: '800', textAlign: 'center' },
   pinModalSubtitle: { fontSize: 15, textAlign: 'center', marginTop: 10, marginBottom: 25 },
+  zannyPulseCard: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 18, padding: 14, marginTop: 18, gap: 12 },
+  zannyPulseOrb: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#06194A', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#22B8E6' },
+  zannyPulseCopy: { flex: 1 },
+  zannyPulseTitle: { fontSize: 13, fontWeight: '800' },
+  zannyPulseSubtitle: { fontSize: 11, lineHeight: 16, marginTop: 3 },
   cancelBtn: { marginTop: 20, padding: 15, alignItems: 'center' },
   cancelBtnText: { fontWeight: '700', fontSize: 16 },
 });
