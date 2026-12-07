@@ -489,9 +489,17 @@ export default function TransferScreen({ navigation, route }) {
           keyboardType="number-pad"
           value={account}
           onChangeText={(value) => {
+            const cleaned = value.replace(/\D/g, '').slice(0, tab === 'bank' ? 10 : 13);
             setResolvedRecipient(null);
             setBankLookupError(null);
-            setAccount(value.replace(/\D/g, '').slice(0, tab === 'bank' ? 10 : 13));
+            setAccount(cleaned);
+            // A 10-digit Nigerian account number does not encode its bank.
+            // Present the registered bank directory immediately so the user
+            // can choose the correct institution before name resolution.
+            if (tab === 'bank' && cleaned.length === 10 && !bankCode) {
+              setSearchQuery('');
+              setBankModalVisible(true);
+            }
           }}
           maxLength={tab === 'bank' ? 10 : 13}
         />
