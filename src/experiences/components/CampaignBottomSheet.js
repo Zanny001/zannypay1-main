@@ -4,6 +4,7 @@ import {
   TouchableOpacity, View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import CampaignVideoModal from './CampaignVideoModal';
 import { haptic, useReduceMotion } from '../../theme/motion';
 
@@ -13,6 +14,7 @@ export default function CampaignBottomSheet({
 }) {
   const [videoVisible, setVideoVisible] = useState(false);
   const reduceMotion = useReduceMotion();
+  const insets = useSafeAreaInsets();
 
   useEffect(() => {
     if (!visible) setVideoVisible(false);
@@ -54,7 +56,7 @@ export default function CampaignBottomSheet({
             onPress={onClose}
             style={StyleSheet.absoluteFill}
           />
-          <View style={styles.sheet}>
+          <View accessibilityViewIsModal style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}>
             <View style={styles.handle} />
             <View style={styles.header}>
               <View style={styles.heading}>
