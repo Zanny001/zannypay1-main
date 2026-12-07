@@ -192,7 +192,7 @@ export default function TransferScreen({ navigation, route }) {
         } finally {
           if (active) setResolving(false);
         }
-      }, 500);
+      }, 300);
     } else {
       if (cleaned.length < 10) return () => { active = false; };
       resolveDebounceRef.current = setTimeout(async () => {
@@ -209,7 +209,7 @@ export default function TransferScreen({ navigation, route }) {
         } finally {
           if (active) setResolving(false);
         }
-      }, 500);
+      }, 300);
     }
 
     return () => {
