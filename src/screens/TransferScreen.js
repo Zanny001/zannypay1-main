@@ -267,7 +267,11 @@ export default function TransferScreen({ navigation, route }) {
   const handleTabSwitch = (newTab) => {
     setTab(newTab);
     setSubTab('recent');
-    if (newTab !== 'bank') setBankCode('');
+    setBankCode('');
+    setResolvedRecipient(null);
+    setBankLookupError(null);
+    if (newTab === 'bank' && bank === 'ZannyPay') setBank('');
+    if (newTab === 'zanny') setBank('ZannyPay');
   };
 
   const focusAmountField = () => {
