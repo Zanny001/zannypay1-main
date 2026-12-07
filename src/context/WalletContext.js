@@ -38,7 +38,10 @@ async function loadSecureJSON(key, fallback = null) {
     const raw = await SecureStore.getItemAsync(key);
     return raw ? JSON.parse(raw) : fallback;
   } catch {
-    return fallback;
+    // Recovery reads must fail closed. Treating an inaccessible secure store
+    // as an empty store could generate a new idempotency key for an unresolved
+    // transfer or bill purchase.
+    throw new Error('Secure recovery storage is unavailable. Please retry before continuing.');
   }
 }
 
