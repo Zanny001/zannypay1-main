@@ -1,10 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useReduceMotion } from '../../theme/motion';
 import { VideoView, useVideoPlayer } from 'expo-video';
 
 export default function CampaignVideoModal({ uri, title, onClose, onTrack }) {
   const [failed, setFailed] = useState(false);
+  const reduceMotion = useReduceMotion();
   const onTrackRef = useRef(onTrack);
 
   useEffect(() => {
@@ -51,7 +53,7 @@ export default function CampaignVideoModal({ uri, title, onClose, onTrack }) {
   return (
     <Modal
       visible
-      animationType="fade"
+      animationType={reduceMotion ? "none" : "fade"}
       presentationStyle="fullScreen"
       onRequestClose={onClose}
       statusBarTranslucent
