@@ -723,7 +723,7 @@ export default function TransferScreen({ navigation, route }) {
                   {item.logoUrl ? (
                     <Image source={{ uri: item.logoUrl }} style={{ width: 30, height: 30 }} resizeMode="contain" />
                   ) : (
-                    <Text style={[styles.modalBankIconText, { color: theme.text }]}>{item.name.split(/\\s+/).slice(0, 2).map((part) => part.charAt(0)).join('').toUpperCase()}</Text>
+                    <Text style={[styles.modalBankIconText, { color: theme.text }]}>{item.name.split(/\s+/).slice(0, 2).map((part) => part.charAt(0)).join('').toUpperCase()}</Text>
                   )}
                 </View>
                 <Text style={[styles.modalBankText, { color: theme.text }]} >{item.name}</Text>
