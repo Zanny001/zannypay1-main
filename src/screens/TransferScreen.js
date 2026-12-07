@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react'
 import {
   View,
   Text,
+  Image,
   TextInput,
   StyleSheet,
   SafeAreaView,
@@ -692,8 +693,12 @@ export default function TransferScreen({ navigation, route }) {
                   setSearchQuery('');
                 }}
               >
-                <View style={[styles.modalBankIcon, { backgroundColor: theme.surfaceAlt }]}>
-                  <Text style={[styles.modalBankIconText, { color: theme.text }]}>{item.name.charAt(0)}</Text>
+                <View style={[styles.modalBankIcon, { backgroundColor: theme.surfaceAlt, overflow: 'hidden' }]}>
+                  {item.logoUrl ? (
+                    <Image source={{ uri: item.logoUrl }} style={{ width: 30, height: 30 }} resizeMode="contain" />
+                  ) : (
+                    <Text style={[styles.modalBankIconText, { color: theme.text }]}>{item.name.split(/\\s+/).slice(0, 2).map((part) => part.charAt(0)).join('').toUpperCase()}</Text>
+                  )}
                 </View>
                 <Text style={[styles.modalBankText, { color: theme.text }]} >{item.name}</Text>
               </TouchableOpacity>
