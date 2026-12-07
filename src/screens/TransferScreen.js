@@ -532,7 +532,7 @@ export default function TransferScreen({ navigation, route }) {
             </View>
             <Text style={[styles.verifiedRecipientName, { color: theme.text }]}>{resolvedRecipient.name || 'ZannyPay recipient'}</Text>
             <Text style={[styles.verifiedRecipientMeta, { color: theme.textMuted }]}>
-              ZannyPay account · {resolvedRecipient.accountNumber || maskReceiptIdentifier(resolvedRecipient.phone || account) || 'Verified account'}
+              ZannyPay account · {(resolvedRecipient.businessAccountNumber === account && resolvedRecipient.businessAccountNumber) || resolvedRecipient.accountNumber || maskReceiptIdentifier(resolvedRecipient.phone || account) || 'Verified account'}
             </Text>
             <Text style={[styles.verifiedRecipientFootnote, { color: theme.textMuted }]}>
               Check the recipient name before confirming this transfer.
