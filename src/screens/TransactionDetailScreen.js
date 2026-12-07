@@ -143,7 +143,7 @@ export default function TransactionDetailScreen({ route, navigation }) {
   const isVtpassTransaction = hasVtpassReference ||
     ['airtime', 'data', 'bill_payment'].includes(category);
   const recipientName = isInternalTransfer
-    ? getInternalTransferRecipientName(displayTxn)
+    ? (getInternalTransferRecipientName(displayTxn) || 'ZannyPay recipient')
     : (displayTxn.recipientName ||
       (isExternalBankTransfer ? String(displayTxn.title || '').replace(/^Bank transfer to\s*/i, '').trim() : '') || 'N/A');
   const bankIdentity = getBankIdentity(displayTxn);
@@ -275,7 +275,7 @@ export default function TransactionDetailScreen({ route, navigation }) {
           <div class="date">${escapeHtml(formatDate(transactionTimestamp))}</div>
           <div class="dashed"></div>
           <div class="row"><span class="label">Transaction Type</span><span class="value">${escapeHtml(transactionType)}</span></div>
-          ${(isExternalBankTransfer || isInternalTransfer) ? `<div class="row"><span class="label">Beneficiary</span><span class="value">${escapeHtml(recipientName)}</span></div><div class="row"><span class="label">Bank</span><span class="bank-identity">${pdfBankLogoUri ? `<img class="bank-logo" src="${escapeHtml(bankLogoDataUri || pdfBankLogoUri)}" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex'"/><span class="bank-mark" style="display:none">${escapeHtml(bankMonogram)}</span>` : `<span class="bank-mark">${escapeHtml(bankMonogram)}</span>`}${escapeHtml(recipientBank || 'Bank transfer')}</span></div>${recipientAccount ? `<div class="row"><span class="label">Account number</span><span class="value">${escapeHtml(recipientAccount)}</span></div>` : ''}` : ''}
+          ${(isExternalBankTransfer || isInternalTransfer) ? `<div class="row"><span class="label">Beneficiary</span><span class="value">${escapeHtml(recipientName)}</span></div><div class="row"><span class="label">Destination bank</span><span class="bank-identity">${pdfBankLogoUri ? `<img class="bank-logo" src="${escapeHtml(bankLogoDataUri || pdfBankLogoUri)}" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex'"/><span class="bank-mark" style="display:none">${escapeHtml(bankMonogram)}</span>` : `<span class="bank-mark">${escapeHtml(bankMonogram)}</span>`}${escapeHtml(recipientBank || 'Bank transfer')}</span></div>${recipientAccount ? `<div class="row"><span class="label">${isInternalTransfer ? "ZannyPay account / phone" : "Account number"}</span><span class="value">${escapeHtml(recipientAccount)}</span></div>` : ''}` : ''}
           ${isVtpassTransaction ? `<div class="row"><span class="label">Service provider</span><span class="value">${escapeHtml(providerName || 'Service provider')}</span></div><div class="row"><span class="label">Product / service</span><span class="value">${escapeHtml(providerService)}</span></div>${recipientAccount ? `<div class="row"><span class="label">Customer / recipient</span><span class="value">${escapeHtml(recipientAccount)}</span></div>` : ''}` : ''}
           <div class="row"><span class="label">Reference</span><span class="value">${escapeHtml(reference)}</span></div>
           ${providerReference ? `<div class="row"><span class="label">Provider reference</span><span class="value">${escapeHtml(providerReference)}</span></div>` : ''}
@@ -469,7 +469,7 @@ export default function TransactionDetailScreen({ route, navigation }) {
                   </View>
                   {!!recipientAccount && (
                     <View style={[styles.detailRow, { borderBottomColor: theme.border }]}>
-                      <Text style={[styles.detailLabel, { color: theme.textMuted }]}>Account number</Text>
+                      <Text style={[styles.detailLabel, { color: theme.textMuted }]}>{isInternalTransfer ? "ZannyPay account / phone" : "Account number"}</Text>
                       <Text selectable style={[styles.detailValue, { color: theme.text }]}>{recipientAccount}</Text>
                     </View>
                   )}
