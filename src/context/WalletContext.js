@@ -615,8 +615,7 @@ export function WalletProvider({ children }) {
       }
       try {
         reportProgress('sending');
-        reportProgress('sending');
-      const res = await apiPost('/wallet/transfer', {
+        const res = await apiPost('/wallet/transfer', {
           recipientAccount,
           amount: parseFloat(amount),
           pin,
@@ -680,6 +679,7 @@ export function WalletProvider({ children }) {
       transferAttemptRef.current = attempt;
       await saveSecureJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, attempt);
 
+      reportProgress('sending');
       const res = await apiPost('/wallet/transfer', {
         recipientAccount,
         amount: parseFloat(amount),
