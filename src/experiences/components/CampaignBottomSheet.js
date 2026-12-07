@@ -5,6 +5,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import CampaignVideoModal from './CampaignVideoModal';
+import { haptic } from '../../theme/motion';
 
 export default function CampaignBottomSheet({
   visible, campaign, asset, assetFailed, videoUrl, actionUrl,
@@ -17,6 +18,7 @@ export default function CampaignBottomSheet({
   }, [visible]);
 
   const openVideo = () => {
+    haptic.light();
     if (!videoUrl) {
       onAssetError?.();
       return;
@@ -26,6 +28,7 @@ export default function CampaignBottomSheet({
 
   const openAction = async () => {
     if (!actionUrl) return;
+    haptic.light();
     onTrack?.('CLICK');
     try {
       await Linking.openURL(actionUrl);
