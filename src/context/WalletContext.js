@@ -582,7 +582,10 @@ export function WalletProvider({ children }) {
     // scopes the attempt; a different account clears it on the next transfer.
   }, [user]);
 
-  const transferMoney = useCallback(async ({ recipientAccount, amount, pin, bank, bankCode, note, recipientName, idempotencyKey }) => {
+  const transferMoney = useCallback(async ({ recipientAccount, amount, pin, bank, bankCode, note, recipientName, idempotencyKey, onProgress }) => {
+    const reportProgress = (stage) => {
+      try { onProgress?.(stage); } catch { /* UI progress must never affect a payment */ }
+    };
     // Internal ZannyPay transfers use the existing wallet-to-wallet ledger
     // path. Paystack recovery keys apply only to external bank payouts; never
     // leave an internal transfer stuck behind an external-provider status card.
@@ -611,7 +614,9 @@ export function WalletProvider({ children }) {
         await saveSecureJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, attempt);
       }
       try {
-        const res = await apiPost('/wallet/transfer', {
+        reportProgress('sending');
+        reportProgress('sending');
+      const res = await apiPost('/wallet/transfer', {
           recipientAccount,
           amount: parseFloat(amount),
           pin,
@@ -623,6 +628,7 @@ export function WalletProvider({ children }) {
         if (!res?.success) {
           return { ok: false, error: res?.error || res?.message || 'Transfer was rejected.', requestId: res?.requestId || null };
         }
+        reportProgress('refreshing');
         const data = await syncWallet();
         const txn = data?.transactions?.find((t) => t.id === res.transactionId) || null;
         transferAttemptRef.current = null;
@@ -691,7 +697,9 @@ export function WalletProvider({ children }) {
         await saveSecureJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, attempt);
       }
 
+      reportProgress('checking');
       if (res?.status === 'pending') {
+        reportProgress('refreshing');
         await syncWallet();
         return {
           ok: true,
@@ -706,6 +714,7 @@ export function WalletProvider({ children }) {
       if (res?.status === 'failed') {
         transferAttemptRef.current = null;
         await saveSecureJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
+        reportProgress('refreshing');
         await syncWallet();
         return {
           ok: false,
@@ -718,6 +727,7 @@ export function WalletProvider({ children }) {
       if (res?.success) {
         transferAttemptRef.current = null;
         await saveSecureJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
+        reportProgress('refreshing');
         const data = await syncWallet();
         const txn = data?.transactions?.find((t) => t.id === res.transactionId) || null;
         return { ok: true, txn, transactionId: res.transactionId };
