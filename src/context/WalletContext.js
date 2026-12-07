@@ -44,7 +44,8 @@ async function loadSecureJSON(key, fallback = null) {
 
 async function saveSecureJSON(key, value) {
   if (Platform.OS === 'web') {
-    await removeKey(key);
+    const removed = await removeKey(key);
+    if (!removed) throw new Error('Legacy recovery data could not be removed from browser storage.');
     return true;
   }
 
@@ -52,11 +53,9 @@ async function saveSecureJSON(key, value) {
     try {
       await SecureStore.deleteItemAsync(key);
     } catch {
-      // Keep any legacy record intact if secure deletion cannot be confirmed.
       return false;
     }
-    await removeKey(key);
-    return true;
+    return (await removeKey(key)) === true;
   }
 
   // Do not discard the legacy recovery record until the encrypted write has
@@ -68,14 +67,15 @@ async function saveSecureJSON(key, value) {
   if (persisted !== serialized) {
     throw new Error('Secure recovery storage could not be verified. Please retry before continuing.');
   }
-  await removeKey(key);
+  const legacyRemoved = await removeKey(key);
+  if (!legacyRemoved) throw new Error('Legacy recovery data could not be removed after secure storage was verified.');
   return true;
 }
 
 async function loadTransferAttempt() {
   const secureAttempt = await loadSecureJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
   if (secureAttempt) {
-    await removeKey(STORAGE_KEYS.TRANSFER_ATTEMPT);
+    if (!(await removeKey(STORAGE_KEYS.TRANSFER_ATTEMPT))) throw new Error('Legacy transfer recovery data could not be removed.');
     return secureAttempt;
   }
 
@@ -100,17 +100,22 @@ async function loadTransferAttempt() {
 async function saveVtpassAttempt(attempt) {
   const key = STORAGE_KEYS.VTPASS_ATTEMPT;
   if (!attempt) {
-    if (Platform.OS === 'web') await removeKey(key);
-    else await saveSecureJSON(key, null);
+    if (Platform.OS === 'web') {
+      if (!(await removeKey(key))) throw new Error('VTpass recovery data could not be cleared from browser storage.');
+    } else {
+      const cleared = await saveSecureJSON(key, null);
+      if (!cleared) throw new Error('VTpass secure recovery data could not be cleared.');
+    }
     return;
   }
 
   if (Platform.OS === 'web') {
-    await saveJSON(key, {
+    const saved = await saveJSON(key, {
       key: attempt.key,
-      userId: attempt.userId,
+      userId: attempt.userId || null,
       transactionId: attempt.transactionId || null,
     });
+    if (!saved) throw new Error('VTpass recovery details could not be saved. Please retry before purchasing.');
     return;
   }
 
@@ -122,7 +127,7 @@ async function loadVtpassAttempt() {
   if (Platform.OS !== 'web') {
     const secureAttempt = await loadSecureJSON(key, null);
     if (secureAttempt) {
-      await removeKey(key);
+      if (!(await removeKey(key))) throw new Error('Legacy VTpass recovery data could not be removed.');
       return secureAttempt;
     }
   }
