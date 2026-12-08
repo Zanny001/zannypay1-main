@@ -11,29 +11,30 @@ if (!fs.existsSync(cliFile)) {
 }
 
 const source = fs.readFileSync(cliFile, 'utf8');
-const marker = 'tarExtract({ input: transformStream';
+const marker = /extract\(\{\s*input:\s*transformStream/;
 
-if (source.includes(marker)) {
+if (marker.test(source)) {
   console.log('Expo CLI tar v8 compatibility patch is already applied.');
   process.exit(0);
 }
 
-const legacyCall = /await pipeline\(\s*stream,\s*transformStream,\s*tarExtract\(\s*(\{[\s\S]*?\}),\s*fileList\s*\)\s*\);/;
+const legacyCall =
+  /await pipeline\(\s*stream,\s*transformStream,\s*((?:\(0,\s*[\w$]+\.extract\)|[\w$]+\.extract|tarExtract)\s*)\(\s*(\{[\s\S]*?\}),\s*fileList\s*\)\s*\);/;
 
-if (!legacyCall.test(source)) {
+const match = source.match(legacyCall);
+if (!match) {
   throw new Error(
-    'Expo CLI tar extraction code did not match the reviewed SDK 54 pattern; refusing an unsafe partial patch.'
+    'Expo CLI tar extraction code did not match the reviewed SDK 54 compiled pattern; refusing an unsafe partial patch.'
   );
 }
 
-const patched = source.replace(
-  legacyCall,
-  (_match, options) =>
-    'await Promise.all([\n' +
-    '    pipeline(stream, transformStream),\n' +
-    '    tarExtract({ input: transformStream, ...' + options.slice(1, -1) + ' }, fileList),\n' +
-    '  ]);'
-);
+const extractor = match[1].trim();
+const options = match[2].trim();
+const replacement =
+  'await Promise.all([\n' +
+  '    pipeline(stream, transformStream),\n' +
+  '    ' + extractor + '({ input: transformStream, ...' + options.slice(1, -1) + ' }, fileList),\n' +
+  '  ]);';
 
-fs.writeFileSync(cliFile, patched);
+fs.writeFileSync(cliFile, source.replace(legacyCall, replacement));
 console.log('Applied tar v8 streaming compatibility patch to Expo SDK 54 CLI.');
