@@ -2,6 +2,7 @@ name: Mobile CI
 # Re-run mobile tests and Expo exports with approved marketplace product and service cards.
 
 on:
+  workflow_dispatch:
   pull_request:
   push:
     branches: [main, feat/experiences-mobile-engine]
@@ -15,6 +16,10 @@ jobs:
         with:
           node-version: 22.23.2
       - run: npm install
+      - name: Verify tar v8 override and Expo CLI compatibility patch
+        run: |
+          npm ls tar --all
+          node -e "const fs=require('node:fs'); const p='node_modules/expo/node_modules/@expo/cli/build/src/utils/npm.js'; const s=fs.readFileSync(p,'utf8'); if (!/extract\\)?\\(\\{\\s*input:\\s*transformStream/.test(s)) throw new Error('Expo CLI tar v8 patch is missing'); console.log('Expo CLI tar v8 patch verified')"
       - name: Inspect image parser dependency tree
         run: npm ls image-size --all
       - name: Fail on high or critical dependency advisories
