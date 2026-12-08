@@ -18,7 +18,7 @@ if (source.includes(marker)) {
   process.exit(0);
 }
 
-const legacyCall = /await pipeline\\(\\s*stream,\\s*transformStream,\\s*tarExtract\\(\\s*(\\{[\\s\\S]*?\\}),\\s*fileList\\s*\\)\\s*\\);/;
+const legacyCall = /await pipeline\(\s*stream,\s*transformStream,\s*tarExtract\(\s*(\{[\s\S]*?\}),\s*fileList\s*\)\s*\);/;
 
 if (!legacyCall.test(source)) {
   throw new Error(
@@ -29,9 +29,9 @@ if (!legacyCall.test(source)) {
 const patched = source.replace(
   legacyCall,
   (_match, options) =>
-    'await Promise.all([\\n' +
-    '    pipeline(stream, transformStream),\\n' +
-    '    tarExtract({ input: transformStream, ...' + options.slice(1, -1) + ' }, fileList),\\n' +
+    'await Promise.all([\n' +
+    '    pipeline(stream, transformStream),\n' +
+    '    tarExtract({ input: transformStream, ...' + options.slice(1, -1) + ' }, fileList),\n' +
     '  ]);'
 );
 
