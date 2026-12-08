@@ -34,7 +34,7 @@ if (!match) {
     .join('\n');
   throw new Error(
     'Expo CLI tar extraction source differs from the expected SDK 54 pattern. No patch was applied. ' +
-      'Source excerpts for a safe follow-up: \\n' + excerpts
+      'Source excerpts for a safe follow-up: \n' + excerpts
   );
 }
 
@@ -44,9 +44,9 @@ const tarOptions = options
   .slice(1, -1)
   .replace(/\bonentry\s*:/g, 'onEntry:');
 const replacement =
-  'await Promise.all([\\n' +
-  '    pipeline(stream, transformStream),\\n' +
-  '    ' + extractor + '({ input: transformStream, ...{' + tarOptions + '} }, fileList),\\n' +
+  'await Promise.all([\n' +
+  '    pipeline(stream, transformStream),\n' +
+  '    ' + extractor + '({ input: transformStream, ...{' + tarOptions + '} }, fileList),\n' +
   '  ]);';
 
 const patched = source.replace(legacyCall, replacement);
