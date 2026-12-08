@@ -86,7 +86,7 @@ export default function CampaignBottomSheet({
                   {asset?.url && !assetFailed ? (
                     <Image
                       source={{ uri: asset.url }}
-                      resizeMode="cover"
+                      resizeMode="contain"
                       style={StyleSheet.absoluteFill}
                       onError={onAssetError}
                     />
@@ -100,7 +100,7 @@ export default function CampaignBottomSheet({
               ) : asset?.url && !assetFailed ? (
                 <Image
                   source={{ uri: asset.url }}
-                  resizeMode="cover"
+                  resizeMode="contain"
                   style={styles.media}
                   onError={onAssetError}
                 />
