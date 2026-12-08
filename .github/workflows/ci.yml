@@ -19,7 +19,7 @@ jobs:
       - name: Verify tar v8 override and Expo CLI compatibility patch
         run: |
           npm ls tar --all
-          node -e "const fs=require('node:fs'); const p='node_modules/expo/node_modules/@expo/cli/build/src/utils/npm.js'; const s=fs.readFileSync(p,'utf8'); if (!/extract\\)?\\(\\{\\s*input:\\s*transformStream/.test(s)) throw new Error('Expo CLI tar v8 patch is missing'); console.log('Expo CLI tar v8 patch verified')"
+          node -e "const fs=require('node:fs'); const p='node_modules/expo/node_modules/@expo/cli/build/src/utils/npm.js'; const s=fs.readFileSync(p,'utf8'); if (!s.includes('input: transformStream') || !s.includes('onEntry:')) throw new Error('Expo CLI tar v8 patch is missing'); console.log('Expo CLI tar v8 patch verified')"
       - name: Inspect image parser dependency tree
         run: npm ls image-size --all
       - name: Fail on high or critical dependency advisories
