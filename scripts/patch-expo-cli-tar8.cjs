@@ -7,7 +7,7 @@ const cliFile = path.join(
 );
 
 if (!fs.existsSync(cliFile)) {
-  throw new Error(\`Expected Expo SDK 54 CLI file was not found: \${cliFile}\`);
+  throw new Error('Expected Expo SDK 54 CLI file was not found: ' + cliFile);
 }
 
 const source = fs.readFileSync(cliFile, 'utf8');
