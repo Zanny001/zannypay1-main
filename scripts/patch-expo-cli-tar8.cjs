@@ -30,11 +30,19 @@ if (!match) {
 
 const extractor = match[1].trim();
 const options = match[2].trim();
+const tarOptions = options
+  .slice(1, -1)
+  .replace(/\bonentry\s*:/g, 'onEntry:');
 const replacement =
   'await Promise.all([\n' +
   '    pipeline(stream, transformStream),\n' +
-  '    ' + extractor + '({ input: transformStream, ...' + options.slice(1, -1).replace(/\\bonentry\\s*:/g, 'onEntry:') + ' }, fileList),\n' +
+  '    ' + extractor + '({ input: transformStream, ...{' + tarOptions + '} }, fileList),\n' +
   '  ]);';
 
-const patched = source.replace(legacyCall, replacement);\nif (!patched.includes('input: transformStream') || !patched.includes('onEntry:')) {\n  throw new Error('The tar v8 extraction patch did not produce the required input/onEntry options.');\n}\nfs.writeFileSync(cliFile, patched);
+const patched = source.replace(legacyCall, replacement);
+if (!patched.includes('input: transformStream') || !patched.includes('onEntry:')) {
+  throw new Error('The tar v8 extraction patch did not produce the required input/onEntry options.');
+}
+
+fs.writeFileSync(cliFile, patched);
 console.log('Applied tar v8 streaming compatibility patch to Expo SDK 54 CLI.');
