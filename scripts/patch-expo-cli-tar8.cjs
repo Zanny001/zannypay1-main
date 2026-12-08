@@ -18,8 +18,7 @@ if (marker.test(source)) {
   process.exit(0);
 }
 
-const legacyCall =
-  /await pipeline\(\s*stream,\s*transformStream,\s*((?:\(0,\s*[\w$]+\.extract\)|[\w$]+\.extract|tarExtract)\s*)\(\s*(\{[\s\S]*?\}),\s*fileList\s*\)\s*\);/;
+const legacyCall =\n  /await pipeline\\(\\s*stream,\\s*transformStream,\\s*\\(0,\\s*_tar\\(\\)\\.extract\\)\\(\\s*(\\{[\\s\\S]*?\\}),\\s*fileList\\s*\\)\\s*\\);/;
 
 const match = source.match(legacyCall);
 if (!match) {
