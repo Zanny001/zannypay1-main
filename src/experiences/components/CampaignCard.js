@@ -188,11 +188,11 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
               onPress={openVideo}
               style={styles.bannerMedia}
             >
-              {asset?.url && !assetFailed ? <Image source={{ uri: asset.url }} resizeMode="cover" style={StyleSheet.absoluteFill} onError={() => { setAssetFailed(true); onTrack?.(campaign.id, 'ASSET_ERROR'); }} /> : <Ionicons name="film-outline" size={24} color="#9BC6E6" />}
+              {asset?.url && !assetFailed ? <Image source={{ uri: asset.url }} resizeMode="contain" style={StyleSheet.absoluteFill} onError={() => { setAssetFailed(true); onTrack?.(campaign.id, 'ASSET_ERROR'); }} /> : <Ionicons name="film-outline" size={24} color="#9BC6E6" />}
               <View style={styles.bannerPlay}><Ionicons name="play" size={17} color="#06194A" /></View>
             </TouchableOpacity>
           ) : asset?.url && !assetFailed ? (
-            <Image source={{ uri: asset.url }} resizeMode="cover" style={styles.bannerMedia} onError={() => { setAssetFailed(true); onTrack?.(campaign.id, 'ASSET_ERROR'); }} />
+            <Image source={{ uri: asset.url }} resizeMode="contain" style={styles.bannerMedia} onError={() => { setAssetFailed(true); onTrack?.(campaign.id, 'ASSET_ERROR'); }} />
           ) : (
             <View style={[styles.bannerMedia, styles.bannerFallback]}><Ionicons name="sparkles" size={23} color="#8BE5FF" /></View>
           )}
@@ -227,7 +227,7 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
             </TouchableOpacity>
           </View>
           {asset?.url && !assetFailed ? (
-            <Image source={{ uri: asset.url }} resizeMode="cover" style={styles.bottomSheetThumb} onError={() => { setAssetFailed(true); onTrack?.(campaign.id, 'ASSET_ERROR'); }} />
+            <Image source={{ uri: asset.url }} resizeMode="contain" style={styles.bottomSheetThumb} onError={() => { setAssetFailed(true); onTrack?.(campaign.id, 'ASSET_ERROR'); }} />
           ) : (
             <View style={[styles.bottomSheetThumb, styles.bannerFallback]}><Ionicons name="sparkles" size={22} color="#8BE5FF" /></View>
           )}
@@ -300,7 +300,7 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
           {asset?.url && !assetFailed ? (
             <Image
               source={{ uri: asset.url }}
-              resizeMode="cover"
+              resizeMode="contain"
               style={StyleSheet.absoluteFill}
               onError={() => { setAssetFailed(true); onTrack?.(campaign.id, 'ASSET_ERROR'); }}
             />
@@ -315,7 +315,7 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
       ) : asset?.url && !assetFailed ? (
         <Image
           source={{ uri: asset.url }}
-          resizeMode="cover"
+          resizeMode="contain"
           style={[styles.asset, floating && styles.floatingAsset]}
           onError={() => { setAssetFailed(true); onTrack?.(campaign.id, 'ASSET_ERROR'); }}
         />
@@ -366,7 +366,7 @@ export default function CampaignCard({ campaign, onDismiss, onTrack, floating = 
               <Ionicons name="close" size={22} color="#FFFFFF" />
             </TouchableOpacity>
           </View>
-          {asset?.url && !assetFailed ? <Image source={{ uri: asset.url }} resizeMode="cover" style={styles.immersiveAsset} onError={() => { setAssetFailed(true); onTrack?.(campaign.id, 'ASSET_ERROR'); }} /> : null}
+          {asset?.url && !assetFailed ? <Image source={{ uri: asset.url }} resizeMode="contain" style={styles.immersiveAsset} onError={() => { setAssetFailed(true); onTrack?.(campaign.id, 'ASSET_ERROR'); }} /> : null}
           <View style={styles.immersiveContent}>
             <Text style={styles.immersiveTitle}>{campaign.title}</Text>
             {!!campaign.summary ? <Text style={styles.immersiveSummary}>{campaign.summary}</Text> : null}
