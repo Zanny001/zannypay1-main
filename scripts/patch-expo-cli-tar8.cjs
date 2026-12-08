@@ -11,7 +11,7 @@ if (!fs.existsSync(cliFile)) {
 }
 
 const source = fs.readFileSync(cliFile, 'utf8');
-const marker = /extract\(\{\s*input:\s*transformStream/;
+const marker = /extract\)?\(\{\s*input:\s*transformStream/;
 
 if (marker.test(source)) {
   console.log('Expo CLI tar v8 compatibility patch is already applied.');
