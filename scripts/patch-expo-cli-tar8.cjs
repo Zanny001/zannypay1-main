@@ -7,7 +7,7 @@ const cliFile = path.join(
 );
 
 if (!fs.existsSync(cliFile)) {
-  throw new Error(`Expected Expo SDK 54 CLI file was not found: ${cliFile}`);
+  throw new Error(\`Expected Expo SDK 54 CLI file was not found: \${cliFile}\`);
 }
 
 const source = fs.readFileSync(cliFile, 'utf8');
@@ -18,34 +18,27 @@ if (marker.test(source)) {
   process.exit(0);
 }
 
-const legacyCall =\n  /await pipeline\\(\\s*stream,\\s*transformStream,\\s*\\(0,\\s*_tar\\(\\)\\.extract\\)\\(\\s*(\\{[\\s\\S]*?\\}),\\s*fileList\\s*\\)\\s*\\);/;
+const legacyCall =
+  /await pipeline\(\s*stream,\s*transformStream,\s*\(0,\s*_tar\(\)\.extract\)\(\s*(\{[\s\S]*?\}),\s*fileList\s*\)\s*\);/;
 
 const match = source.match(legacyCall);
 if (!match) {
-  const anchors = ['extractNpmTarballAsync', 'transformStream', 'tarExtract', '.extract'];
-  const excerpts = anchors
-    .map((anchor) => {
-      const index = source.indexOf(anchor);
-      return index < 0
-        ? `--- ${anchor}: not found ---`
-        : `--- ${anchor} ---\n${source.slice(Math.max(0, index - 350), Math.min(source.length, index + 1400))}`;
-    })
-    .join('\n');
+  const start = source.indexOf('async function extractNpmTarballAsync');
+  const excerpt = start < 0 ? 'Extraction function not found' : source.slice(start, start + 1800);
   throw new Error(
-    'Expo CLI tar extraction source differs from the expected SDK 54 pattern. No patch was applied. ' +
-      'Source excerpts for a safe follow-up: \n' + excerpts
+    'Expo CLI tar extraction source differs from the expected SDK 54 pattern. No patch was applied.\n' +
+      excerpt
   );
 }
 
-const extractor = match[1].trim();
-const options = match[2].trim();
+const options = match[1].trim();
 const tarOptions = options
   .slice(1, -1)
   .replace(/\bonentry\s*:/g, 'onEntry:');
 const replacement =
   'await Promise.all([\n' +
   '    pipeline(stream, transformStream),\n' +
-  '    ' + extractor + '({ input: transformStream, ...{' + tarOptions + '} }, fileList),\n' +
+  '    (0, _tar().extract)({ input: transformStream, ...{' + tarOptions + '} }, fileList),\n' +
   '  ]);';
 
 const patched = source.replace(legacyCall, replacement);
