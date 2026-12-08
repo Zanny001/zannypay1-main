@@ -7,7 +7,7 @@ const cliFile = path.join(
 );
 
 if (!fs.existsSync(cliFile)) {
-  throw new Error(`Expected Expo SDK 54 CLI file was not found: ${cliFile}`);
+  throw new Error(\`Expected Expo SDK 54 CLI file was not found: \${cliFile}\`);
 }
 
 const source = fs.readFileSync(cliFile, 'utf8');
@@ -18,7 +18,7 @@ if (source.includes(marker)) {
   process.exit(0);
 }
 
-const legacyCall = /await pipeline\(\s*stream,\s*transformStream,\s*tarExtract\(\s*(\{[\s\S]*?\}),\s*fileList\s*\)\s*\);/;
+const legacyCall = /await pipeline\\(\\s*stream,\\s*transformStream,\\s*tarExtract\\(\\s*(\\{[\\s\\S]*?\\}),\\s*fileList\\s*\\)\\s*\\);/;
 
 if (!legacyCall.test(source)) {
   throw new Error(
