@@ -22,7 +22,7 @@ jobs:
           node-version: 22.23.2
 
       - name: Install dependencies
-        run: npm ci
+        run: npm install --no-audit --no-fund
 
       - name: Validate Expo configuration
         run: npx expo config --type public
