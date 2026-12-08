@@ -23,8 +23,18 @@ const legacyCall =
 
 const match = source.match(legacyCall);
 if (!match) {
+  const anchors = ['extractNpmTarballAsync', 'transformStream', 'tarExtract', '.extract'];
+  const excerpts = anchors
+    .map((anchor) => {
+      const index = source.indexOf(anchor);
+      return index < 0
+        ? `--- ${anchor}: not found ---`
+        : `--- ${anchor} ---\n${source.slice(Math.max(0, index - 350), Math.min(source.length, index + 1400))}`;
+    })
+    .join('\n');
   throw new Error(
-    'Expo CLI tar extraction code did not match the reviewed SDK 54 compiled pattern; refusing an unsafe partial patch.'
+    'Expo CLI tar extraction source differs from the expected SDK 54 pattern. No patch was applied. ' +
+      'Source excerpts for a safe follow-up: \\n' + excerpts
   );
 }
 
@@ -34,9 +44,9 @@ const tarOptions = options
   .slice(1, -1)
   .replace(/\bonentry\s*:/g, 'onEntry:');
 const replacement =
-  'await Promise.all([\n' +
-  '    pipeline(stream, transformStream),\n' +
-  '    ' + extractor + '({ input: transformStream, ...{' + tarOptions + '} }, fileList),\n' +
+  'await Promise.all([\\n' +
+  '    pipeline(stream, transformStream),\\n' +
+  '    ' + extractor + '({ input: transformStream, ...{' + tarOptions + '} }, fileList),\\n' +
   '  ]);';
 
 const patched = source.replace(legacyCall, replacement);
