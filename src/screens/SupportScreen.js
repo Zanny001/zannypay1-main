@@ -1,12 +1,30 @@
 import React from 'react';
-import { View, Text, StyleSheet, Linking, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, Linking, Alert, TouchableOpacity } from 'react-native';
+import * as WebBrowser from 'expo-web-browser';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../theme/colors';
 import Card from '../components/Card';
 
 export default function SupportScreen({ navigation }) {
-  const openLink = (url) => {
-    Linking.openURL(url).catch(() => alert('Could not launch communication protocol.'));
+  const openLink = async (url) => {
+    try {
+      const destination = String(url || '').trim();
+      if (!destination) throw new Error('Missing destination');
+      if (destination.startsWith('https://') || destination.startsWith('http://')) {
+        try {
+          await WebBrowser.openBrowserAsync(destination, {
+            presentationStyle: WebBrowser.WebBrowserPresentationStyle.FULL_SCREEN,
+            showTitle: true,
+          });
+        } catch {
+          await Linking.openURL(destination);
+        }
+        return;
+      }
+      await Linking.openURL(destination);
+    } catch {
+      Alert.alert('Unable to open link', 'Please check that a compatible browser, email app or phone app is available, then try again.');
+    }
   };
 
   return (
