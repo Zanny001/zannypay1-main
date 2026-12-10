@@ -76,6 +76,53 @@ async function saveSecureJSON(key, value) {
   return true;
 }
 
+// Internal wallet transfers can safely retain only the opaque idempotency
+// key in ordinary app storage if Android Keystore/SecureStore is temporarily
+// unavailable. Recipient/account details and fingerprints are never written
+// to AsyncStorage. The backend remains authoritative and rejects reuse of a
+// key with different amount/recipient details.
+async function loadInternalTransferAttempt() {
+  try {
+    const secureAttempt = await loadSecureJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
+    if (secureAttempt) {
+      if (!(await removeKey(STORAGE_KEYS.TRANSFER_ATTEMPT))) throw new Error('Legacy transfer recovery data could not be removed.');
+      return secureAttempt;
+    }
+  } catch (error) {
+    const opaque = await loadJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
+    if (opaque && typeof opaque.key === 'string' && opaque.key.length >= 16) {
+      return { kind: 'internal', key: opaque.key, fingerprint: null, userId: null, recoveryOnly: true };
+    }
+    throw error;
+  }
+
+  const legacyAttempt = await loadJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
+  if (legacyAttempt) await saveInternalTransferAttempt(legacyAttempt);
+  else await removeKey(STORAGE_KEYS.TRANSFER_ATTEMPT);
+  return legacyAttempt;
+}
+
+async function saveInternalTransferAttempt(attempt) {
+  if (attempt == null) {
+    transferAttemptRef.current = null;
+    let secureCleared = true;
+    try { await SecureStore.deleteItemAsync(STORAGE_KEYS.TRANSFER_ATTEMPT); } catch { secureCleared = false; }
+    const fallbackCleared = await removeKey(STORAGE_KEYS.TRANSFER_ATTEMPT);
+    return secureCleared || fallbackCleared;
+  }
+
+  try {
+    await saveSecureJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, attempt);
+    return true;
+  } catch (error) {
+    const opaque = { key: attempt.key };
+    if (typeof opaque.key !== 'string' || opaque.key.length < 16) throw error;
+    const saved = await saveJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, opaque);
+    if (!saved) throw new Error('Transfer recovery could not be saved safely. Please retry.');
+    return true;
+  }
+}
+
 async function loadTransferAttempt() {
   const secureAttempt = await loadSecureJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
   if (secureAttempt) {
@@ -591,18 +638,20 @@ export function WalletProvider({ children }) {
     // leave an internal transfer stuck behind an external-provider status card.
     if (bank === 'ZannyPay') {
       const fingerprint = JSON.stringify({ recipientAccount, amount: parseFloat(amount), bank: 'ZannyPay', note: note || null });
-      let attempt = transferAttemptRef.current || await loadTransferAttempt();
+      let attempt = transferAttemptRef.current || await loadInternalTransferAttempt();
       if (attempt) transferAttemptRef.current = attempt;
-      if (attempt?.kind === 'internal' && attempt.userId === (user?.id || null)) {
+      if (attempt?.kind === 'internal' && (attempt.userId === (user?.id || null) || attempt.recoveryOnly)) {
         // An unanswered request may already have moved money. Never mint a
         // fresh key for changed details until the previous attempt is resolved.
-        if (attempt.fingerprint !== fingerprint) {
+        if (attempt.fingerprint && attempt.fingerprint !== fingerprint) {
           return {
             ok: false,
             uncertain: true,
             error: 'A previous ZannyPay transfer is still awaiting confirmation. Check transaction history or retry the exact same details before starting another transfer.',
           };
         }
+        attempt = { ...attempt, fingerprint, userId: user?.id || null, recoveryOnly: false };
+        transferAttemptRef.current = attempt;
       } else {
         attempt = {
           kind: 'internal',
@@ -611,7 +660,7 @@ export function WalletProvider({ children }) {
           userId: user?.id || null,
         };
         transferAttemptRef.current = attempt;
-        await saveSecureJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, attempt);
+        await saveInternalTransferAttempt(attempt);
       }
       try {
         reportProgress('sending');
@@ -631,7 +680,7 @@ export function WalletProvider({ children }) {
         const data = await syncWallet();
         const txn = data?.transactions?.find((t) => t.id === res.transactionId) || null;
         transferAttemptRef.current = null;
-        await saveSecureJSON(STORAGE_KEYS.TRANSFER_ATTEMPT, null);
+        await saveInternalTransferAttempt(null);
         return { ok: true, txn, transactionId: res.transactionId };
       } catch (err) {
         // Keep the same key after a timeout/lost response. Retrying this exact
