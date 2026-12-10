@@ -1,11 +1,12 @@
 import React, { useCallback, useState } from 'react';
 import {
-  ActivityIndicator, Image, Linking, RefreshControl, ScrollView, StyleSheet, Text,
+  ActivityIndicator, Alert, Image, Linking, RefreshControl, ScrollView, StyleSheet, Text,
   TouchableOpacity, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
+import * as WebBrowser from 'expo-web-browser';
 import { useTheme } from '../context/ThemeContext';
 import { apiGet } from '../services/apiClient';
 import CampaignSlot from '../experiences/components/CampaignSlot';
@@ -52,6 +53,26 @@ export default function MarketplaceScreen({ navigation }) {
   const refresh = () => {
     setRefreshing(true);
     load().catch(() => {});
+  };
+
+  const openListingLink = async (value) => {
+    const destination = String(value || '').trim();
+    if (!(destination.startsWith('https://') || destination.startsWith('http://'))) {
+      Alert.alert('Link unavailable', 'This listing does not contain a valid website address.');
+      return;
+    }
+    try {
+      try {
+        await WebBrowser.openBrowserAsync(destination, {
+          presentationStyle: WebBrowser.WebBrowserPresentationStyle.FULL_SCREEN,
+          showTitle: true,
+        });
+      } catch {
+        await Linking.openURL(destination);
+      }
+    } catch {
+      Alert.alert('Unable to open website', 'Please try again or copy the website address into your browser.');
+    }
   };
 
   return (
@@ -112,7 +133,7 @@ export default function MarketplaceScreen({ navigation }) {
                   <Text numberOfLines={2} style={[styles.listingTitle, { color: theme.text }]}>{listing.title}</Text>
                   <Text numberOfLines={2} style={[styles.listingDescription, { color: theme.textMuted }]}>{listing.description || listing.merchantProfile?.businessName}</Text>
                   <Text style={[styles.listingPrice, { color: theme.text }]}>{listing.price == null ? 'Price on enquiry' : new Intl.NumberFormat('en-NG', { style: 'currency', currency: listing.currency || 'NGN', maximumFractionDigits: 2 }).format(Number(listing.price))}</Text>
-                  {listing.actionUrl ? <TouchableOpacity accessibilityRole="button" onPress={() => Linking.openURL(listing.actionUrl).catch(() => {})} style={styles.listingAction}><Text style={styles.listingActionText}>{listing.actionLabel || 'View details'}</Text><Ionicons name="arrow-up-right" size={14} color="#06194A"/></TouchableOpacity> : null}
+                  {listing.actionUrl ? <TouchableOpacity accessibilityRole="button" onPress={() => openListingLink(listing.actionUrl)} style={styles.listingAction}><Text style={styles.listingActionText}>{listing.actionLabel || 'View details'}</Text><Ionicons name="arrow-up-right" size={14} color="#06194A"/></TouchableOpacity> : null}
                 </View>
               </View>
             ))}
