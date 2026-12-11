@@ -104,7 +104,6 @@ async function loadInternalTransferAttempt() {
 
 async function saveInternalTransferAttempt(attempt) {
   if (attempt == null) {
-    transferAttemptRef.current = null;
     let secureCleared = true;
     try { await SecureStore.deleteItemAsync(STORAGE_KEYS.TRANSFER_ATTEMPT); } catch { secureCleared = false; }
     const fallbackCleared = await removeKey(STORAGE_KEYS.TRANSFER_ATTEMPT);
