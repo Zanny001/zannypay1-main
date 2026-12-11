@@ -917,12 +917,20 @@ export default function TransferScreen({ navigation, route }) {
                     : 'Your request is protected against duplicate payments.'}
             </Text>
             <View style={styles.pulseSteps}>
-              {[
-                { key: 'sending', label: 'Submitting transfer', rank: 1 },
-                { key: 'checking', label: 'Provider confirmation', rank: 2 },
-                { key: 'refreshing', label: 'Wallet finalisation', rank: 3 },
-              ].map((step) => {
-                const currentRank = transferStage === 'sending' ? 1 : transferStage === 'checking' ? 2 : transferStage === 'refreshing' ? 3 : 0;
+              {(tab === 'bank'
+                ? [
+                    { key: 'sending', label: 'Submitting transfer', rank: 1 },
+                    { key: 'checking', label: 'Provider confirmation', rank: 2 },
+                    { key: 'refreshing', label: 'Wallet finalisation', rank: 3 },
+                  ]
+                : [
+                    { key: 'sending', label: 'Submitting secure transfer', rank: 1 },
+                    { key: 'refreshing', label: 'Wallet finalisation', rank: 2 },
+                  ]
+              ).map((step) => {
+                const currentRank = tab === 'bank'
+                  ? (transferStage === 'sending' ? 1 : transferStage === 'checking' ? 2 : transferStage === 'refreshing' ? 3 : 0)
+                  : (transferStage === 'sending' ? 1 : transferStage === 'refreshing' ? 2 : 0);
                 const complete = currentRank > step.rank;
                 const active = currentRank === step.rank;
                 return (
