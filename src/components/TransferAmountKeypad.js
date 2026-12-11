@@ -2,27 +2,14 @@ import React, { useCallback } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { formatCurrency } from '../utils/format';
+import { updateTransferAmount } from '../utils/transferAmount';
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'backspace'];
 
 export default function TransferAmountKeypad({ amount, onChange, theme, disabled = false }) {
   const update = useCallback((key) => {
     if (disabled) return;
-    const current = String(amount || '');
-    if (key === 'backspace') {
-      onChange(current.slice(0, -1));
-      return;
-    }
-    if (key === '.') {
-      if (!current || current.includes('.')) return;
-      onChange(`${current}.`);
-      return;
-    }
-    const next = current === '0' ? key : `${current}${key}`;
-    const [whole, fraction] = next.split('.');
-    if (whole.length > 8 || (fraction && fraction.length > 2)) return;
-    if (Number(next) > 10000000) return;
-    onChange(next);
+    onChange(updateTransferAmount(amount, key));
   }, [amount, disabled, onChange]);
 
   const display = amount ? formatCurrency(Number(amount)) : formatCurrency(0);
