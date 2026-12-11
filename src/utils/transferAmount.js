@@ -6,7 +6,7 @@ export function updateTransferAmount(currentValue, key) {
     if (!current || current.includes('.')) return current;
     return `${current}.`;
   }
-  if (!/^\\d$/.test(String(key))) return current;
+  if (!/^\d$/.test(String(key))) return current;
 
   const next = current === '0' ? String(key) : `${current}${key}`;
   const [whole, fraction] = next.split('.');
