@@ -16,6 +16,7 @@ import {
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import GradientButton from '../components/GradientButton';
+import TransferAmountKeypad from '../components/TransferAmountKeypad';
 import SuccessModal from '../components/SuccessModal';
 import { colors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
@@ -30,7 +31,7 @@ const QUICK_AMOUNTS = [500, 1000, 2000, 5000, 10000];
 export default function TransferScreen({ navigation, route }) {
   const { alert } = useAlert();
   const { theme } = useTheme();
-  const { balance, transferMoney, getPendingTransferAttempt, verifyPendingTransfer, transactions, resolveRecipient, beneficiaries, fetchBeneficiaries } = useWallet();
+  const { balance, isBalanceHidden, toggleBalanceHidden, transferMoney, getPendingTransferAttempt, verifyPendingTransfer, transactions, resolveRecipient, beneficiaries, fetchBeneficiaries } = useWallet();
 
   // 'bank' = external transfer, 'zanny' = internal ZannyPay-to-ZannyPay transfer
   const [tab, setTab] = useState('bank');
@@ -48,6 +49,7 @@ export default function TransferScreen({ navigation, route }) {
   const [bankModalVisible, setBankModalVisible] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [showPinModal, setShowPinModal] = useState(false);
+  const [showReview, setShowReview] = useState(false);
   const [successInfo, setSuccessInfo] = useState(null); // { message, txn } while the success modal is shown
   const [loading, setLoading] = useState(false);
   const [transferStage, setTransferStage] = useState('preparing');
@@ -55,7 +57,6 @@ export default function TransferScreen({ navigation, route }) {
   const [checkingTransfer, setCheckingTransfer] = useState(false);
 
   const scrollRef = useRef(null);
-  const amountInputRef = useRef(null);
 
   // Animated tab underline
   const tabAnim = useRef(new Animated.Value(0)).current;
@@ -84,6 +85,7 @@ export default function TransferScreen({ navigation, route }) {
   // exact same `beneficiaries` the rest of the app uses, so adding or
   // removing a recipient anywhere is reflected here immediately too.
   const [resolvedRecipient, setResolvedRecipient] = useState(null);
+  const recipientIsVerified = tab === 'bank' ? resolvedRecipient?.verified === true : Boolean(resolvedRecipient);
   const [resolving, setResolving] = useState(false);
   const resolveDebounceRef = useRef(null);
 
@@ -296,7 +298,6 @@ export default function TransferScreen({ navigation, route }) {
 
   const focusAmountField = () => {
     scrollRef.current?.scrollTo({ y: 0, animated: true });
-    setTimeout(() => amountInputRef.current?.focus(), 300);
   };
 
   const handlePickRecent = (item) => {
@@ -324,6 +325,11 @@ export default function TransferScreen({ navigation, route }) {
       alert('Missing Info', 'Please enter an account number and amount.');
       return;
     }
+    const numericAmount = Number(amount);
+    if (!Number.isFinite(numericAmount) || numericAmount <= 0 || numericAmount > 10000000 || !/^\d+(?:\.\d{0,2})?$/.test(String(amount))) {
+      alert('Invalid Amount', 'Enter an amount greater than zero, up to ₦10,000,000, with no more than two decimal places.');
+      return;
+    }
     if (tab === 'bank' && !bank) {
       alert('Missing Info', 'Please select a destination bank.');
       return;
@@ -340,7 +346,7 @@ export default function TransferScreen({ navigation, route }) {
       alert('Insufficient Funds', 'You do not have enough balance for this transfer.');
       return;
     }
-    setShowPinModal(true);
+    setShowReview(true);
   };
 
   const handleConfirmTransfer = async () => {
@@ -511,9 +517,33 @@ export default function TransferScreen({ navigation, route }) {
           </View>
         ) : null}
 
-        <Text style={[styles.balanceText, { color: theme.textMuted }]}>
-          Available: <Text style={{ color: theme.success, fontWeight: '800' }}>{formatCurrency(balance)}</Text>
-        </Text>
+        <View style={styles.balanceRow}>
+          <Text style={[styles.balanceText, { color: theme.textMuted }]}>Available balance</Text>
+          <View style={styles.balanceValueRow}>
+            <Text style={[styles.balanceText, { color: theme.primary, fontWeight: '800' }]}>
+              {isBalanceHidden ? '₦ ••••••' : formatCurrency(balance)}
+            </Text>
+            <TouchableOpacity onPress={() => toggleBalanceHidden?.()} accessibilityLabel={isBalanceHidden ? 'Show balance' : 'Hide balance'}>
+              <Ionicons name={isBalanceHidden ? 'eye-off-outline' : 'eye-outline'} size={18} color={theme.textMuted} />
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        <View style={styles.transferSteps}>
+          <View style={styles.transferStep}>
+            <View style={[styles.transferStepCircle, { backgroundColor: theme.primary }]}>
+              <Text style={styles.transferStepNumber}>1</Text>
+            </View>
+            <Text style={[styles.transferStepLabel, { color: theme.text }]}>Recipient</Text>
+          </View>
+          <View style={[styles.transferStepLine, { backgroundColor: recipientIsVerified ? theme.primary : theme.border }]} />
+          <View style={styles.transferStep}>
+            <View style={[styles.transferStepCircle, { backgroundColor: recipientIsVerified ? theme.primary : theme.surfaceAlt }]}>
+              <Text style={[styles.transferStepNumber, { color: recipientIsVerified ? '#06194A' : theme.textMuted }]}>2</Text>
+            </View>
+            <Text style={[styles.transferStepLabel, { color: recipientIsVerified ? theme.text : theme.textMuted }]}>Amount</Text>
+          </View>
+        </View>
 
         <Text style={[styles.label, { color: theme.text }]}>Account Number</Text>
         <TextInput
@@ -551,10 +581,10 @@ export default function TransferScreen({ navigation, route }) {
           </View>
         )}
         {!resolving && resolvedRecipient?.verified === true && tab === 'bank' && (
-          <View style={[styles.verifiedRecipientCard, { backgroundColor: theme.surface, borderColor: theme.success }]}>
+          <View style={[styles.verifiedRecipientCard, { backgroundColor: theme.surface, borderColor: theme.primary }]}>
             <View style={styles.verifiedRecipientHeader}>
-              <Ionicons name="shield-checkmark" size={19} color={theme.success} />
-              <Text style={[styles.verifiedRecipientEyebrow, { color: theme.success }]}>ACCOUNT NAME VERIFIED</Text>
+              <Ionicons name="shield-checkmark" size={19} color={theme.primary} />
+              <Text style={[styles.verifiedRecipientEyebrow, { color: theme.primary }]}>ACCOUNT NAME VERIFIED</Text>
             </View>
             <Text style={[styles.verifiedRecipientName, { color: theme.text }]}>{resolvedRecipient.name}</Text>
             <Text style={[styles.verifiedRecipientMeta, { color: theme.textMuted }]}>
@@ -567,10 +597,10 @@ export default function TransferScreen({ navigation, route }) {
         )}
 
         {!resolving && tab === 'zanny' && resolvedRecipient && (
-          <View style={[styles.verifiedRecipientCard, { backgroundColor: theme.surface, borderColor: theme.success }]}>
+          <View style={[styles.verifiedRecipientCard, { backgroundColor: theme.surface, borderColor: theme.primary }]}>
             <View style={styles.verifiedRecipientHeader}>
-              <Ionicons name="shield-checkmark" size={19} color={theme.success} />
-              <Text style={[styles.verifiedRecipientEyebrow, { color: theme.success }]}>ZANNYPAY RECIPIENT VERIFIED</Text>
+              <Ionicons name="shield-checkmark" size={19} color={theme.primary} />
+              <Text style={[styles.verifiedRecipientEyebrow, { color: theme.primary }]}>ZANNYPAY RECIPIENT VERIFIED</Text>
             </View>
             <Text style={[styles.verifiedRecipientName, { color: theme.text }]}>{resolvedRecipient.name || 'ZannyPay recipient'}</Text>
             <Text style={[styles.verifiedRecipientMeta, { color: theme.textMuted }]}>
@@ -604,38 +634,44 @@ export default function TransferScreen({ navigation, route }) {
           </View>
         )}
 
-        <Text style={[styles.label, { color: theme.text }]}>Amount</Text>
-        <TextInput
-          ref={amountInputRef}
-          style={[styles.input, { backgroundColor: theme.surface, borderColor: theme.border, color: theme.text }]}
-          placeholder="₦0.00"
-          placeholderTextColor={theme.textMuted}
-          keyboardType="numeric"
-          value={amount}
-          onChangeText={setAmount}
-        />
-        <View style={styles.quickAmountRow}>
-          {QUICK_AMOUNTS.map((preset) => (
-            <TouchableOpacity
-              key={preset}
-              style={[styles.quickAmountChip, { backgroundColor: theme.surfaceAlt, borderColor: theme.border }]}
-              onPress={() => setAmount(String(preset))}
-            >
-              <Text style={[styles.quickAmountText, { color: theme.text }]}>{preset.toLocaleString()}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
+        {recipientIsVerified ? (
+          <>
+            <Text style={[styles.label, { color: theme.text }]}>Amount</Text>
+            <TransferAmountKeypad amount={amount} onChange={setAmount} theme={theme} disabled={loading || showPinModal} />
+            <View style={styles.quickAmountRow}>
+              {QUICK_AMOUNTS.map((preset) => (
+                <TouchableOpacity
+                  key={preset}
+                  style={[styles.quickAmountChip, { backgroundColor: theme.surfaceAlt, borderColor: theme.border }]}
+                  onPress={() => setAmount(String(preset))}
+                >
+                  <Text style={[styles.quickAmountText, { color: theme.text }]}>{preset.toLocaleString()}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
 
-        <Text style={[styles.label, { color: theme.text }]}>Add a Note (Optional)</Text>
-        <TextInput
-          style={[styles.input, { backgroundColor: theme.surface, borderColor: theme.border, color: theme.text }]}
-          placeholder="What is this for?"
-          placeholderTextColor={theme.textMuted}
-          value={note}
-          onChangeText={setNote}
-        />
+            <Text style={[styles.label, { color: theme.text }]}>Add a Note (Optional)</Text>
+            <TextInput
+              style={[styles.input, { backgroundColor: theme.surface, borderColor: theme.border, color: theme.text }]}
+              placeholder="What is this for?"
+              placeholderTextColor={theme.textMuted}
+              value={note}
+              onChangeText={setNote}
+            />
 
-        <GradientButton title="Next" onPress={handleInitiateTransfer} style={{ marginTop: 30 }} />
+            <GradientButton title="Review transfer" onPress={handleInitiateTransfer} style={{ marginTop: 30 }} />
+          </>
+        ) : (
+          <View style={[styles.nextStepCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+            <Ionicons name="shield-checkmark-outline" size={22} color={theme.primary} />
+            <View style={styles.nextStepCopy}>
+              <Text style={[styles.nextStepTitle, { color: theme.text }]}>Verify recipient to continue</Text>
+              <Text style={[styles.nextStepText, { color: theme.textMuted }]}>
+                We will confirm the destination name before unlocking amount entry.
+              </Text>
+            </View>
+          </View>
+        )}
 
         {tab === 'bank' && (
           <View style={[styles.payoutNotice, { backgroundColor: theme.surface, borderColor: theme.border }]}>
@@ -765,13 +801,95 @@ export default function TransferScreen({ navigation, route }) {
         </SafeAreaView>
       </Modal>
 
+      {/* Full-screen transfer review — all displayed values reflect the wallet debit contract. */}
+      <Modal
+        visible={showReview}
+        animationType="slide"
+        presentationStyle="fullScreen"
+        onRequestClose={() => setShowReview(false)}
+      >
+        <SafeAreaView style={[styles.reviewContainer, { backgroundColor: theme.background }]}>
+          <View style={[styles.reviewHeader, { borderBottomColor: theme.border }]}>
+            <TouchableOpacity onPress={() => setShowReview(false)} style={styles.reviewBackButton} accessibilityLabel="Back to edit transfer">
+              <Ionicons name="arrow-back" size={22} color={theme.text} />
+            </TouchableOpacity>
+            <Text style={[styles.reviewHeaderTitle, { color: theme.text }]}>Review transfer</Text>
+            <View style={styles.reviewBackButton} />
+          </View>
+          <ScrollView contentContainerStyle={styles.reviewContent}>
+            <View style={[styles.reviewStatus, { backgroundColor: theme.primary + '18' }]}>
+              <Ionicons name="shield-checkmark" size={18} color={theme.primary} />
+              <Text style={[styles.reviewStatusText, { color: theme.primary }]}>Recipient details verified</Text>
+            </View>
+            <Text style={[styles.reviewEyebrow, { color: theme.textMuted }]}>YOU ARE SENDING TO</Text>
+            <View style={[styles.reviewRecipientCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+              <View style={[styles.reviewRecipientAvatar, { backgroundColor: theme.primary + '20' }]}>
+                <Text style={[styles.reviewRecipientInitial, { color: theme.primary }]}>
+                  {(resolvedRecipient?.name || 'Z').trim().charAt(0).toUpperCase()}
+                </Text>
+              </View>
+              <View style={styles.reviewRecipientCopy}>
+                <Text style={[styles.reviewRecipientName, { color: theme.text }]}>{resolvedRecipient?.name || 'Verified recipient'}</Text>
+                <Text style={[styles.reviewRecipientMeta, { color: theme.textMuted }]}>
+                  {tab === 'bank' ? (resolvedRecipient?.bankName || bank) : 'ZannyPay'}
+                </Text>
+                <Text style={[styles.reviewRecipientMeta, { color: theme.textMuted }]}>
+                  {maskReceiptIdentifier(account) || account}
+                </Text>
+              </View>
+              <Ionicons name="checkmark-circle" size={21} color={theme.primary} />
+            </View>
+
+            <Text style={[styles.reviewEyebrow, { color: theme.textMuted, marginTop: 28 }]}>PAYMENT SUMMARY</Text>
+            <View style={[styles.reviewAmountCard, { backgroundColor: '#06194A' }]}>
+              <Text style={styles.reviewAmountLabel}>Transfer amount</Text>
+              <Text style={styles.reviewAmountValue}>{formatCurrency(Number(amount || 0))}</Text>
+              <View style={styles.reviewLine} />
+              <View style={styles.reviewSummaryRow}>
+                <Text style={styles.reviewSummaryLabel}>Transfer fee</Text>
+                <Text style={styles.reviewSummaryValue}>{formatCurrency(0)}</Text>
+              </View>
+              <View style={[styles.reviewSummaryRow, styles.reviewTotalRow]}>
+                <Text style={styles.reviewTotalLabel}>Total debit</Text>
+                <Text style={styles.reviewTotalValue}>{formatCurrency(Number(amount || 0))}</Text>
+              </View>
+            </View>
+            <Text style={[styles.reviewFeeNote, { color: theme.textMuted }]}>
+              ZannyPay currently covers the provider payout fee. Your wallet is debited by the transfer amount shown above.
+            </Text>
+            {note?.trim() ? (
+              <View style={[styles.reviewNoteCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                <Text style={[styles.reviewEyebrow, { color: theme.textMuted }]}>TRANSFER NOTE</Text>
+                <Text style={[styles.reviewNoteText, { color: theme.text }]}>{note.trim()}</Text>
+              </View>
+            ) : null}
+            <View style={styles.reviewSafety}>
+              <Ionicons name="lock-closed-outline" size={16} color={theme.primary} />
+              <Text style={[styles.reviewSafetyText, { color: theme.textMuted }]}>
+                Check the recipient and amount carefully. You will authorise this transfer with your secure transaction PIN.
+              </Text>
+            </View>
+          </ScrollView>
+          <View style={[styles.reviewFooter, { backgroundColor: theme.background, borderTopColor: theme.border }]}>
+            <GradientButton
+              title="Continue to secure PIN"
+              onPress={() => { setShowReview(false); setShowPinModal(true); }}
+              style={{ marginTop: 0 }}
+            />
+            <TouchableOpacity onPress={() => setShowReview(false)} style={styles.reviewEditButton}>
+              <Text style={[styles.reviewEditText, { color: theme.textMuted }]}>Edit transfer details</Text>
+            </TouchableOpacity>
+          </View>
+        </SafeAreaView>
+      </Modal>
+
       {/* PIN Confirmation Modal */}
       <Modal visible={showPinModal} transparent animationType="fade">
         <View style={styles.modalOverlay}>
           <View style={[styles.pinModalCard, { backgroundColor: theme.surfaceAlt }]}>
             <Text style={[styles.pinModalTitle, { color: theme.text }]}>Confirm Transfer</Text>
             <Text style={[styles.pinModalSubtitle, { color: theme.textMuted }]}>
-              You are sending <Text style={{ fontWeight: '800', color: theme.success }}>{formatCurrency(amount)}</Text> to {account}
+              You are sending <Text style={{ fontWeight: '800', color: theme.primary }}>{formatCurrency(amount)}</Text> to {account}
             </Text>
 
             <TextInput
@@ -798,39 +916,82 @@ export default function TransferScreen({ navigation, route }) {
             />
 
             <GradientButton title="Confirm & Send" onPress={handleConfirmTransfer} loading={loading} style={{ marginTop: 25 }} />
-            {loading ? (
-              <View style={[styles.zannyPulseCard, { backgroundColor: theme.background, borderColor: '#22B8E6' }]}>
-                <Animated.View style={[styles.zannyPulseOrb, { transform: [{ scale: pulseAnim }] }]}>
-                  <Ionicons name="flash" size={22} color="#FFFFFF" />
-                </Animated.View>
-                <View style={styles.zannyPulseCopy}>
-                  <Text style={[styles.zannyPulseTitle, { color: theme.text }]} accessibilityLiveRegion="polite">
-                    {transferStage === 'sending'
-                      ? 'Sending transfer securely'
-                      : transferStage === 'checking'
-                        ? 'Checking bank confirmation'
-                        : transferStage === 'refreshing'
-                          ? 'Updating your wallet'
-                          : 'Securing your transfer'}
-                  </Text>
-                  <Text style={[styles.zannyPulseSubtitle, { color: theme.textMuted }]}>
-                    {transferStage === 'sending'
-                      ? 'Your payment instruction is being submitted'
-                      : transferStage === 'checking'
-                        ? 'Waiting for the provider response'
-                        : transferStage === 'refreshing'
-                          ? 'Refreshing your transaction and balance'
-                          : 'Protecting this request against duplicate payments'}
-                  </Text>
-                </View>
-                <ActivityIndicator size="small" color="#22B8E6" />
-              </View>
-            ) : null}
+
             <TouchableOpacity style={styles.cancelBtn} disabled={loading} onPress={() => { setShowPinModal(false); setPin(''); }}>
               <Text style={[styles.cancelBtnText, { color: theme.textMuted }]}>Cancel</Text>
             </TouchableOpacity>
           </View>
         </View>
+      </Modal>
+
+      <Modal visible={loading} animationType="fade" presentationStyle="fullScreen" onRequestClose={() => {}}>
+        <SafeAreaView style={styles.pulseScreen}>
+          <View style={styles.pulseBrand}>
+            <View style={styles.pulseLogo}><Text style={styles.pulseLogoText}>Z</Text></View>
+            <Text style={styles.pulseBrandName}>ZannyPay</Text>
+            <Text style={styles.pulseBrandTag}>SIGNATURE TRANSFER</Text>
+          </View>
+          <View style={styles.pulseCenter}>
+            <Animated.View style={[styles.pulseHalo, { transform: [{ scale: pulseAnim }] }]}>
+              <View style={styles.pulseCore}>
+                <Ionicons name="flash" size={30} color="#FFFFFF" />
+              </View>
+            </Animated.View>
+            <Text style={styles.pulseHeadline} accessibilityLiveRegion="polite">
+              {transferStage === 'sending'
+                ? 'Sending securely'
+                : transferStage === 'checking'
+                  ? 'Confirming your transfer'
+                  : transferStage === 'refreshing'
+                    ? 'Finalising your wallet'
+                    : 'Securing your transfer'}
+            </Text>
+            <Text style={styles.pulseDescription}>
+              {transferStage === 'sending'
+                ? 'Your payment instruction is being submitted securely.'
+                : transferStage === 'checking'
+                  ? 'We are waiting for the provider to confirm the transfer.'
+                  : transferStage === 'refreshing'
+                    ? 'The confirmed transaction and available balance are being refreshed.'
+                    : 'Your request is protected against duplicate payments.'}
+            </Text>
+            <View style={styles.pulseSteps}>
+              {(tab === 'bank'
+                ? [
+                    { key: 'sending', label: 'Submitting transfer', rank: 1 },
+                    { key: 'checking', label: 'Provider confirmation', rank: 2 },
+                    { key: 'refreshing', label: 'Wallet finalisation', rank: 3 },
+                  ]
+                : [
+                    { key: 'sending', label: 'Submitting secure transfer', rank: 1 },
+                    { key: 'refreshing', label: 'Wallet finalisation', rank: 2 },
+                  ]
+              ).map((step) => {
+                const currentRank = tab === 'bank'
+                  ? (transferStage === 'sending' ? 1 : transferStage === 'checking' ? 2 : transferStage === 'refreshing' ? 3 : 0)
+                  : (transferStage === 'sending' ? 1 : transferStage === 'refreshing' ? 2 : 0);
+                const complete = currentRank > step.rank;
+                const active = currentRank === step.rank;
+                return (
+                  <View key={step.key} style={styles.pulseStep}>
+                    <View style={[styles.pulseStepIcon, complete && styles.pulseStepComplete, active && styles.pulseStepActive]}>
+                      {complete
+                        ? <Ionicons name="checkmark" size={14} color="#06194A" />
+                        : active
+                          ? <ActivityIndicator size="small" color="#06194A" />
+                          : <View style={styles.pulseStepDot} />}
+                    </View>
+                    <Text style={[styles.pulseStepLabel, (complete || active) && styles.pulseStepLabelActive]}>{step.label}</Text>
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+          <View style={styles.pulseFooter}>
+            <Ionicons name="shield-checkmark-outline" size={17} color="#22B8E6" />
+            <Text style={styles.pulseFooterText}>Please keep this screen open. Do not submit this transfer again.</Text>
+          </View>
+        </SafeAreaView>
       </Modal>
 
       <SuccessModal
@@ -866,6 +1027,19 @@ const styles = StyleSheet.create({
   pendingTransferButton: { minHeight: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginTop: 12, paddingHorizontal: 14 },
   pendingTransferButtonText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
   balanceText: { textAlign: 'center', fontSize: 14, marginBottom: 20, fontWeight: '600' },
+  balanceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 },
+  balanceValueRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  transferSteps: { flexDirection: 'row', alignItems: 'center', marginBottom: 20, paddingHorizontal: 4 },
+  transferStep: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  transferStepCircle: { width: 25, height: 25, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  transferStepNumber: { color: '#06194A', fontSize: 11, fontWeight: '900' },
+  transferStepLabel: { fontSize: 11, fontWeight: '800' },
+  transferStepLine: { flex: 1, height: 2, marginHorizontal: 12, borderRadius: 2 },
+  nextStepCard: { borderWidth: 1, borderRadius: 16, padding: 15, flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 8 },
+  nextStepCopy: { flex: 1 },
+  nextStepTitle: { fontSize: 13, fontWeight: '800' },
+  nextStepText: { fontSize: 11, lineHeight: 16, marginTop: 4 },
+
   label: { fontSize: 13, fontWeight: '700', marginBottom: 10, marginTop: 20 },
   quickAmountRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
   quickAmountChip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, borderWidth: 1 },
@@ -924,10 +1098,63 @@ const styles = StyleSheet.create({
   modalBankText: { fontSize: 15, fontWeight: '500' },
   noBankText: { textAlign: 'center', marginTop: 40, fontSize: 15 },
 
+  reviewContainer: { flex: 1 },
+  reviewHeader: { minHeight: 58, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1 },
+  reviewBackButton: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },
+  reviewHeaderTitle: { fontSize: 17, fontWeight: '800' },
+  reviewContent: { paddingHorizontal: 22, paddingTop: 22, paddingBottom: 28 },
+  reviewStatus: { minHeight: 38, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 25 },
+  reviewStatusText: { fontSize: 12, fontWeight: '800' },
+  reviewEyebrow: { fontSize: 10, fontWeight: '800', letterSpacing: 1, marginBottom: 10 },
+  reviewRecipientCard: { borderWidth: 1, borderRadius: 17, padding: 15, flexDirection: 'row', alignItems: 'center' },
+  reviewRecipientAvatar: { width: 46, height: 46, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  reviewRecipientInitial: { fontSize: 17, fontWeight: '900' },
+  reviewRecipientCopy: { flex: 1, marginHorizontal: 12 },
+  reviewRecipientName: { fontSize: 15, fontWeight: '800', marginBottom: 4 },
+  reviewRecipientMeta: { fontSize: 11, marginTop: 3 },
+  reviewAmountCard: { borderRadius: 20, padding: 20 },
+  reviewAmountLabel: { color: '#B8D9F5', fontSize: 11, fontWeight: '700' },
+  reviewAmountValue: { color: '#FFFFFF', fontSize: 29, fontWeight: '900', marginTop: 8 },
+  reviewLine: { height: 1, backgroundColor: '#FFFFFF25', marginVertical: 18 },
+  reviewSummaryRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 },
+  reviewSummaryLabel: { color: '#B8D9F5', fontSize: 12 },
+  reviewSummaryValue: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
+  reviewTotalRow: { borderTopWidth: 1, borderTopColor: '#FFFFFF25', paddingTop: 15, marginTop: 17 },
+  reviewTotalLabel: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
+  reviewTotalValue: { color: '#FFFFFF', fontSize: 18, fontWeight: '900' },
+  reviewFeeNote: { fontSize: 11, lineHeight: 17, marginTop: 10 },
+  reviewNoteCard: { borderWidth: 1, borderRadius: 15, padding: 15, marginTop: 22 },
+  reviewNoteText: { fontSize: 13, lineHeight: 19, fontWeight: '600' },
+  reviewSafety: { flexDirection: 'row', alignItems: 'flex-start', gap: 9, marginTop: 24 },
+  reviewSafetyText: { flex: 1, fontSize: 11, lineHeight: 17 },
+  reviewFooter: { paddingHorizontal: 22, paddingTop: 15, paddingBottom: 22, borderTopWidth: 1 },
+  reviewEditButton: { alignItems: 'center', paddingVertical: 14 },
+  reviewEditText: { fontSize: 12, fontWeight: '800' },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'flex-end' },
   pinModalCard: { borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 30, paddingBottom: 50 },
   pinModalTitle: { fontSize: 22, fontWeight: '800', textAlign: 'center' },
   pinModalSubtitle: { fontSize: 15, textAlign: 'center', marginTop: 10, marginBottom: 25 },
+  pulseScreen: { flex: 1, backgroundColor: '#06194A', paddingHorizontal: 28, paddingTop: 30, paddingBottom: 28, justifyContent: 'space-between' },
+  pulseBrand: { alignItems: 'center' },
+  pulseLogo: { width: 42, height: 42, borderRadius: 14, backgroundColor: '#22B8E6', alignItems: 'center', justifyContent: 'center' },
+  pulseLogoText: { color: '#06194A', fontSize: 23, fontWeight: '900' },
+  pulseBrandName: { color: '#FFFFFF', fontSize: 17, fontWeight: '900', marginTop: 10, letterSpacing: 0.3 },
+  pulseBrandTag: { color: '#8FB8D8', fontSize: 9, fontWeight: '800', letterSpacing: 2, marginTop: 4 },
+  pulseCenter: { alignItems: 'center', justifyContent: 'center', flex: 1 },
+  pulseHalo: { width: 116, height: 116, borderRadius: 58, borderWidth: 2, borderColor: '#22B8E680', alignItems: 'center', justifyContent: 'center', marginBottom: 34 },
+  pulseCore: { width: 76, height: 76, borderRadius: 38, backgroundColor: '#22B8E6', alignItems: 'center', justifyContent: 'center' },
+  pulseHeadline: { color: '#FFFFFF', fontSize: 23, fontWeight: '900', textAlign: 'center' },
+  pulseDescription: { color: '#B8D9F5', fontSize: 13, lineHeight: 20, textAlign: 'center', marginTop: 10, maxWidth: 300 },
+  pulseSteps: { width: '100%', maxWidth: 320, marginTop: 34, gap: 14 },
+  pulseStep: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  pulseStepIcon: { width: 25, height: 25, borderRadius: 13, borderWidth: 1, borderColor: '#55728F', alignItems: 'center', justifyContent: 'center' },
+  pulseStepComplete: { backgroundColor: '#22B8E6', borderColor: '#22B8E6' },
+  pulseStepActive: { backgroundColor: '#22B8E6', borderColor: '#22B8E6' },
+  pulseStepDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#8FB8D8' },
+  pulseStepLabel: { color: '#8FB8D8', fontSize: 12, fontWeight: '600' },
+  pulseStepLabelActive: { color: '#FFFFFF', fontWeight: '800' },
+  pulseFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9 },
+  pulseFooterText: { color: '#B8D9F5', fontSize: 11, lineHeight: 17, flex: 1, textAlign: 'center' },
   zannyPulseCard: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 18, padding: 14, marginTop: 18, gap: 12 },
   zannyPulseOrb: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#06194A', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#22B8E6' },
   zannyPulseCopy: { flex: 1 },

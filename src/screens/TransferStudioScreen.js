@@ -13,6 +13,7 @@ const FILTERS = [
   { key: 'all', label: 'All' },
   { key: 'bank', label: 'Bank' },
   { key: 'zanny', label: 'ZannyPay' },
+  { key: 'favorites', label: 'Favourites' },
 ];
 
 function initials(name = '') {
@@ -21,11 +22,10 @@ function initials(name = '') {
 
 export default function TransferStudioScreen({ navigation, route }) {
   const { theme, scheme } = useTheme();
-  const { balance, transactions, beneficiaries, fetchBeneficiaries } = useWallet();
+  const { balance, transactions, beneficiaries, fetchBeneficiaries, isBalanceHidden, toggleBalanceHidden } = useWallet();
   const [screen, setScreen] = useState('home');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
-  const [balanceVisible, setBalanceVisible] = useState(true);
 
   useEffect(() => {
     if (route?.params?.prefillAccount) {
@@ -42,6 +42,7 @@ export default function TransferStudioScreen({ navigation, route }) {
 
   const recentRecipients = useMemo(() => {
     const seen = new Set();
+    const favoriteAccounts = new Set((beneficiaries || []).filter((item) => item.isFavorite).map((item) => String(item.accountNumber || '')));
     return (transactions || [])
       .filter((txn) => txn.type === 'debit' && ['transfer', 'external_bank_transfer'].includes(String(txn.category || '').toLowerCase()) && txn.recipientAccount)
       .sort((a, b) => new Date(b.createdAt || b.date || 0) - new Date(a.createdAt || a.date || 0))
@@ -54,12 +55,24 @@ export default function TransferStudioScreen({ navigation, route }) {
           name: String(txn.recipientName || txn.title || 'Recipient').replace(/^(?:Bank )?transfer to\s*/i, ''),
           accountNumber: key,
           bank: txn.bank || (String(txn.category || '').toLowerCase() === 'external_bank_transfer' ? '' : 'ZannyPay'),
+          transferType: String(txn.category || '').toLowerCase() === 'external_bank_transfer' ? 'bank' : 'zanny',
+          isFavorite: favoriteAccounts.has(key),
           lastPaidAt: txn.createdAt || txn.date,
         });
         return items;
       }, [])
       .slice(0, 6);
-  }, [transactions]);
+  }, [transactions, beneficiaries]);
+
+  const filteredRecentRecipients = useMemo(() => {
+    const text = query.trim().toLowerCase();
+    return recentRecipients.filter((item) => {
+      const isZanny = item.transferType === 'zanny' || String(item.bank || '').toLowerCase() === 'zannypay';
+      const matchesFilter = filter === 'all' || (filter === 'favorites' ? item.isFavorite : filter === 'zanny' ? isZanny : !isZanny);
+      const matchesQuery = !text || [item.name, item.accountNumber, item.bank].some((value) => String(value || '').toLowerCase().includes(text));
+      return matchesFilter && matchesQuery;
+    });
+  }, [recentRecipients, filter, query]);
 
   const savedRecipients = useMemo(() => {
     const normalized = (beneficiaries || []).map((item) => ({
@@ -70,7 +83,7 @@ export default function TransferStudioScreen({ navigation, route }) {
     const text = query.trim().toLowerCase();
     return normalized.filter((item) => {
       const isZanny = String(item.bank).toLowerCase() === 'zannypay';
-      const matchesFilter = filter === 'all' || (filter === 'zanny' ? isZanny : !isZanny);
+      const matchesFilter = filter === 'all' || (filter === 'favorites' ? Boolean(item.isFavorite) : filter === 'zanny' ? isZanny : !isZanny);
       const matchesQuery = !text || [item.name, item.accountNumber, item.bank].some((value) => String(value || '').toLowerCase().includes(text));
       return matchesFilter && matchesQuery;
     }).sort((a, b) => Number(Boolean(b.isFavorite)) - Number(Boolean(a.isFavorite)) || String(a.name).localeCompare(String(b.name)));
@@ -98,14 +111,17 @@ export default function TransferStudioScreen({ navigation, route }) {
     navigation.navigate('TransferLegacy', params);
   };
 
-  const renderRecipient = (item, compact = false) => (
+  const renderRecipient = (item, compact = false) => {
+    const isZanny = item.transferType === 'zanny' || String(item.bank || '').toLowerCase() === 'zannypay';
+    const destinationLabel = item.bank || (item.transferType === 'bank' ? 'Bank transfer' : 'ZannyPay');
+    return (
     <TouchableOpacity
       key={String(item.id || item.accountNumber)}
       activeOpacity={0.78}
       style={[styles.recipientRow, compact && styles.compactRecipient, { borderColor: palette.border, backgroundColor: palette.surface }]}
-      onPress={() => startTransfer(String(item.bank || '').toLowerCase() === 'zannypay' ? 'zanny' : 'bank', item)}
+      onPress={() => startTransfer(isZanny ? 'zanny' : 'bank', item)}
       accessibilityRole="button"
-      accessibilityLabel={`Transfer to ${item.name}, ${item.bank || 'ZannyPay'}`}
+      accessibilityLabel={`Transfer to ${item.name}, ${destinationLabel}`}
     >
       <View style={[styles.avatar, { backgroundColor: palette.surfaceAlt }]}>
         <Text style={[styles.avatarText, { color: palette.primary }]}>{initials(item.name)}</Text>
@@ -113,13 +129,14 @@ export default function TransferStudioScreen({ navigation, route }) {
       <View style={styles.recipientCopy}>
         <Text numberOfLines={1} style={[styles.recipientName, { color: palette.text }]}>{item.name || 'Recipient'}</Text>
         <Text numberOfLines={1} style={[styles.recipientMeta, { color: palette.muted }]}>
-          {item.bank || 'ZannyPay'} · {item.accountNumber}
+          {destinationLabel} · {item.accountNumber}
         </Text>
       </View>
       {item.isFavorite ? <Ionicons name="star" size={15} color="#F2B84B" /> : null}
       <Ionicons name="chevron-forward" size={17} color={palette.muted} />
     </TouchableOpacity>
-  );
+    );
+  };
 
   if (screen === 'hub') {
     return (
@@ -130,7 +147,9 @@ export default function TransferStudioScreen({ navigation, route }) {
             <Ionicons name="arrow-back" size={22} color={palette.text} />
           </TouchableOpacity>
           <Text style={[styles.headerTitle, { color: palette.text }]}>Recipients</Text>
-          <View style={styles.iconButton} />
+          <TouchableOpacity onPress={() => navigation.navigate('Beneficiaries')} style={styles.manageButton} accessibilityRole="button" accessibilityLabel="Manage saved recipients">
+            <Text style={[styles.manageButtonText, { color: palette.primary }]}>Manage</Text>
+          </TouchableOpacity>
         </View>
         <View style={[styles.searchBox, { backgroundColor: palette.surface, borderColor: palette.border }]}>
           <Ionicons name="search" size={18} color={palette.muted} />
@@ -162,8 +181,8 @@ export default function TransferStudioScreen({ navigation, route }) {
             </View>
           )}
           <Text style={[styles.sectionTitle, { color: palette.text, marginTop: 24 }]}>Recent recipients</Text>
-          {recentRecipients.length ? recentRecipients.map((item) => renderRecipient(item)) : (
-            <Text style={[styles.emptyText, { color: palette.muted, marginTop: 8 }]}>Your recent transfer recipients will appear here.</Text>
+          {filteredRecentRecipients.length ? filteredRecentRecipients.map((item) => renderRecipient(item)) : (
+            <Text style={[styles.emptyText, { color: palette.muted, marginTop: 8 }]}>{query || filter !== 'all' ? 'No matching recent recipients.' : 'Your recent transfer recipients will appear here.'}</Text>
           )}
         </ScrollView>
       </SafeAreaView>
@@ -186,11 +205,11 @@ export default function TransferStudioScreen({ navigation, route }) {
         <View style={[styles.balanceCard, { backgroundColor: '#06194A' }]}>
           <View style={styles.balanceTop}>
             <Text style={styles.balanceLabel}>Available balance</Text>
-            <TouchableOpacity onPress={() => setBalanceVisible((value) => !value)} accessibilityLabel={balanceVisible ? 'Hide balance' : 'Show balance'}>
-              <Ionicons name={balanceVisible ? 'eye-outline' : 'eye-off-outline'} size={19} color="#B8D9F5" />
+            <TouchableOpacity onPress={() => toggleBalanceHidden?.()} accessibilityLabel={isBalanceHidden ? 'Show balance' : 'Hide balance'}>
+              <Ionicons name={isBalanceHidden ? 'eye-off-outline' : 'eye-outline'} size={19} color="#B8D9F5" />
             </TouchableOpacity>
           </View>
-          <Text style={styles.balanceValue}>{balanceVisible ? formatCurrency(balance) : '₦ ••••••'}</Text>
+          <Text style={styles.balanceValue}>{isBalanceHidden ? '₦ ••••••' : formatCurrency(balance)}</Text>
           <View style={styles.balanceAccent} />
           <Text style={styles.balanceFoot}>Your money, moving with confidence.</Text>
         </View>
@@ -239,6 +258,8 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   header: { minHeight: 58, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   iconButton: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },
+  manageButton: { minWidth: 64, height: 42, alignItems: 'center', justifyContent: 'center' },
+  manageButtonText: { fontSize: 12, fontWeight: '800' },
   headerTitle: { fontSize: 18, fontWeight: '800', letterSpacing: 0.1 },
   homeContent: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 36 },
   balanceCard: { minHeight: 142, borderRadius: 22, padding: 20, marginBottom: 28, overflow: 'hidden' },
