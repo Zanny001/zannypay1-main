@@ -116,10 +116,22 @@ export default function TransferScreen({ navigation, route }) {
     if (pendingTransfer) return;
     const pending = (transactions || []).find((txn) => {
       const category = String(txn.category || '').toLowerCase();
-      const status = String(txn.providerStatus || txn.status || '').toLowerCase();
+      const transactionStatus = String(txn.status || '').toLowerCase();
+      const providerStatus = String(txn.providerStatus || '').toLowerCase();
+      // A local pending reservation remains unresolved even when Paystack
+      // has not yet returned a provider status (providerStatus='initiating').
+      // Prefer surfacing recovery over allowing a second payout.
+      const unresolvedLocally = ['pending', 'processing'].includes(transactionStatus);
+      const unresolvedWithProvider = [
+        'initiating',
+        'pending',
+        'processing',
+        'otp',
+        'received',
+      ].includes(providerStatus);
       return txn.type === 'debit' &&
         category === 'external_bank_transfer' &&
-        ['pending', 'processing', 'otp', 'received'].includes(status) &&
+        (unresolvedLocally || unresolvedWithProvider) &&
         (txn.reference || txn.idempotencyKey);
     });
     if (pending) {
