@@ -325,7 +325,7 @@ export default function TransferScreen({ navigation, route }) {
       return;
     }
     const numericAmount = Number(amount);
-    if (!Number.isFinite(numericAmount) || numericAmount <= 0 || numericAmount > 10000000 || !/^\\d+(?:\\.\\d{0,2})?$/.test(String(amount))) {
+    if (!Number.isFinite(numericAmount) || numericAmount <= 0 || numericAmount > 10000000 || !/^\d+(?:\.\d{0,2})?$/.test(String(amount))) {
       alert('Invalid Amount', 'Enter an amount greater than zero, up to ₦10,000,000, with no more than two decimal places.');
       return;
     }
