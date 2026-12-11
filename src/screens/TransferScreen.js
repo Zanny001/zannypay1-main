@@ -85,6 +85,7 @@ export default function TransferScreen({ navigation, route }) {
   // exact same `beneficiaries` the rest of the app uses, so adding or
   // removing a recipient anywhere is reflected here immediately too.
   const [resolvedRecipient, setResolvedRecipient] = useState(null);
+  const recipientIsVerified = tab === 'bank' ? resolvedRecipient?.verified === true : Boolean(resolvedRecipient);
   const [resolving, setResolving] = useState(false);
   const resolveDebounceRef = useRef(null);
 
@@ -528,6 +529,22 @@ export default function TransferScreen({ navigation, route }) {
           </View>
         </View>
 
+        <View style={styles.transferSteps}>
+          <View style={styles.transferStep}>
+            <View style={[styles.transferStepCircle, { backgroundColor: theme.primary }]}>
+              <Text style={styles.transferStepNumber}>1</Text>
+            </View>
+            <Text style={[styles.transferStepLabel, { color: theme.text }]}>Recipient</Text>
+          </View>
+          <View style={[styles.transferStepLine, { backgroundColor: recipientIsVerified ? theme.primary : theme.border }]} />
+          <View style={styles.transferStep}>
+            <View style={[styles.transferStepCircle, { backgroundColor: recipientIsVerified ? theme.primary : theme.surfaceAlt }]}>
+              <Text style={[styles.transferStepNumber, { color: recipientIsVerified ? '#06194A' : theme.textMuted }]}>2</Text>
+            </View>
+            <Text style={[styles.transferStepLabel, { color: recipientIsVerified ? theme.text : theme.textMuted }]}>Amount</Text>
+          </View>
+        </View>
+
         <Text style={[styles.label, { color: theme.text }]}>Account Number</Text>
         <TextInput
           style={[styles.input, { backgroundColor: theme.surface, borderColor: theme.border, color: theme.text }]}
@@ -617,30 +634,44 @@ export default function TransferScreen({ navigation, route }) {
           </View>
         )}
 
-        <Text style={[styles.label, { color: theme.text }]}>Amount</Text>
-        <TransferAmountKeypad amount={amount} onChange={setAmount} theme={theme} disabled={loading || showPinModal} />
-        <View style={styles.quickAmountRow}>
-          {QUICK_AMOUNTS.map((preset) => (
-            <TouchableOpacity
-              key={preset}
-              style={[styles.quickAmountChip, { backgroundColor: theme.surfaceAlt, borderColor: theme.border }]}
-              onPress={() => setAmount(String(preset))}
-            >
-              <Text style={[styles.quickAmountText, { color: theme.text }]}>{preset.toLocaleString()}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
+        {recipientIsVerified ? (
+          <>
+            <Text style={[styles.label, { color: theme.text }]}>Amount</Text>
+            <TransferAmountKeypad amount={amount} onChange={setAmount} theme={theme} disabled={loading || showPinModal} />
+            <View style={styles.quickAmountRow}>
+              {QUICK_AMOUNTS.map((preset) => (
+                <TouchableOpacity
+                  key={preset}
+                  style={[styles.quickAmountChip, { backgroundColor: theme.surfaceAlt, borderColor: theme.border }]}
+                  onPress={() => setAmount(String(preset))}
+                >
+                  <Text style={[styles.quickAmountText, { color: theme.text }]}>{preset.toLocaleString()}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
 
-        <Text style={[styles.label, { color: theme.text }]}>Add a Note (Optional)</Text>
-        <TextInput
-          style={[styles.input, { backgroundColor: theme.surface, borderColor: theme.border, color: theme.text }]}
-          placeholder="What is this for?"
-          placeholderTextColor={theme.textMuted}
-          value={note}
-          onChangeText={setNote}
-        />
+            <Text style={[styles.label, { color: theme.text }]}>Add a Note (Optional)</Text>
+            <TextInput
+              style={[styles.input, { backgroundColor: theme.surface, borderColor: theme.border, color: theme.text }]}
+              placeholder="What is this for?"
+              placeholderTextColor={theme.textMuted}
+              value={note}
+              onChangeText={setNote}
+            />
 
-        <GradientButton title="Next" onPress={handleInitiateTransfer} style={{ marginTop: 30 }} />
+            <GradientButton title="Review transfer" onPress={handleInitiateTransfer} style={{ marginTop: 30 }} />
+          </>
+        ) : (
+          <View style={[styles.nextStepCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+            <Ionicons name="shield-checkmark-outline" size={22} color={theme.primary} />
+            <View style={styles.nextStepCopy}>
+              <Text style={[styles.nextStepTitle, { color: theme.text }]}>Verify recipient to continue</Text>
+              <Text style={[styles.nextStepText, { color: theme.textMuted }]}>
+                We will confirm the destination name before unlocking amount entry.
+              </Text>
+            </View>
+          </View>
+        )}
 
         {tab === 'bank' && (
           <View style={[styles.payoutNotice, { backgroundColor: theme.surface, borderColor: theme.border }]}>
@@ -998,6 +1029,17 @@ const styles = StyleSheet.create({
   balanceText: { textAlign: 'center', fontSize: 14, marginBottom: 20, fontWeight: '600' },
   balanceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 },
   balanceValueRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  transferSteps: { flexDirection: 'row', alignItems: 'center', marginBottom: 20, paddingHorizontal: 4 },
+  transferStep: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  transferStepCircle: { width: 25, height: 25, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  transferStepNumber: { color: '#06194A', fontSize: 11, fontWeight: '900' },
+  transferStepLabel: { fontSize: 11, fontWeight: '800' },
+  transferStepLine: { flex: 1, height: 2, marginHorizontal: 12, borderRadius: 2 },
+  nextStepCard: { borderWidth: 1, borderRadius: 16, padding: 15, flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 8 },
+  nextStepCopy: { flex: 1 },
+  nextStepTitle: { fontSize: 13, fontWeight: '800' },
+  nextStepText: { fontSize: 11, lineHeight: 16, marginTop: 4 },
+
   label: { fontSize: 13, fontWeight: '700', marginBottom: 10, marginTop: 20 },
   quickAmountRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
   quickAmountChip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, borderWidth: 1 },
