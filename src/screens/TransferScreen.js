@@ -56,7 +56,6 @@ export default function TransferScreen({ navigation, route }) {
   const [checkingTransfer, setCheckingTransfer] = useState(false);
 
   const scrollRef = useRef(null);
-  const amountInputRef = useRef(null);
 
   // Animated tab underline
   const tabAnim = useRef(new Animated.Value(0)).current;
@@ -297,7 +296,6 @@ export default function TransferScreen({ navigation, route }) {
 
   const focusAmountField = () => {
     scrollRef.current?.scrollTo({ y: 0, animated: true });
-    setTimeout(() => amountInputRef.current?.focus(), 300);
   };
 
   const handlePickRecent = (item) => {
