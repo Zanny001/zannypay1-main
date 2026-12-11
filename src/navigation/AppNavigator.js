@@ -17,6 +17,7 @@ import LoginScreen from '../screens/LoginScreen';
 import SignupScreen from '../screens/SignupScreen';
 import DashboardScreen from '../screens/DashboardScreen';
 import TransferScreen from '../screens/TransferScreen';
+import TransferStudioScreen from '../screens/TransferStudioScreen';
 import BillsScreen from '../screens/BillsScreen';
 import HistoryScreen from '../screens/HistoryScreen';
 import ProfileScreen from '../screens/ProfileScreen';
@@ -189,7 +190,8 @@ function MainStack() {
       <Stack.Screen name="Main" component={MainTabs} />
 
       {/* Money movement */}
-      <Stack.Screen name="Transfer" component={TransferScreen} options={{ presentation: 'modal' }} />
+      <Stack.Screen name="Transfer" component={TransferStudioScreen} options={{ presentation: 'modal' }} />
+      <Stack.Screen name="TransferLegacy" component={TransferScreen} options={{ presentation: 'card', animation: 'slide_from_right' }} />
       <Stack.Screen name="Bills" component={BillsScreen} options={{ presentation: 'modal' }} />
       <Stack.Screen name="Airtime" component={AirtimeScreen} options={{ presentation: 'card', animation: 'slide_from_right' }} />
       <Stack.Screen name="Invoice" component={InvoiceScreen} options={{ presentation: 'modal' }} />
