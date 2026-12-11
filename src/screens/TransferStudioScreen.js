@@ -54,12 +54,23 @@ export default function TransferStudioScreen({ navigation, route }) {
           name: String(txn.recipientName || txn.title || 'Recipient').replace(/^(?:Bank )?transfer to\s*/i, ''),
           accountNumber: key,
           bank: txn.bank || (String(txn.category || '').toLowerCase() === 'external_bank_transfer' ? '' : 'ZannyPay'),
+          transferType: String(txn.category || '').toLowerCase() === 'external_bank_transfer' ? 'bank' : 'zanny',
           lastPaidAt: txn.createdAt || txn.date,
         });
         return items;
       }, [])
       .slice(0, 6);
   }, [transactions]);
+
+  const filteredRecentRecipients = useMemo(() => {
+    const text = query.trim().toLowerCase();
+    return recentRecipients.filter((item) => {
+      const isZanny = item.transferType === 'zanny' || String(item.bank || '').toLowerCase() === 'zannypay';
+      const matchesFilter = filter === 'all' || (filter === 'zanny' ? isZanny : !isZanny);
+      const matchesQuery = !text || [item.name, item.accountNumber, item.bank].some((value) => String(value || '').toLowerCase().includes(text));
+      return matchesFilter && matchesQuery;
+    });
+  }, [recentRecipients, filter, query]);
 
   const savedRecipients = useMemo(() => {
     const normalized = (beneficiaries || []).map((item) => ({
@@ -98,14 +109,17 @@ export default function TransferStudioScreen({ navigation, route }) {
     navigation.navigate('TransferLegacy', params);
   };
 
-  const renderRecipient = (item, compact = false) => (
+  const renderRecipient = (item, compact = false) => {
+    const isZanny = item.transferType === 'zanny' || String(item.bank || '').toLowerCase() === 'zannypay';
+    const destinationLabel = item.bank || (item.transferType === 'bank' ? 'Bank transfer' : 'ZannyPay');
+    return (
     <TouchableOpacity
       key={String(item.id || item.accountNumber)}
       activeOpacity={0.78}
       style={[styles.recipientRow, compact && styles.compactRecipient, { borderColor: palette.border, backgroundColor: palette.surface }]}
-      onPress={() => startTransfer(String(item.bank || '').toLowerCase() === 'zannypay' ? 'zanny' : 'bank', item)}
+      onPress={() => startTransfer(isZanny ? 'zanny' : 'bank', item)}
       accessibilityRole="button"
-      accessibilityLabel={`Transfer to ${item.name}, ${item.bank || 'ZannyPay'}`}
+      accessibilityLabel={`Transfer to ${item.name}, ${destinationLabel}`}
     >
       <View style={[styles.avatar, { backgroundColor: palette.surfaceAlt }]}>
         <Text style={[styles.avatarText, { color: palette.primary }]}>{initials(item.name)}</Text>
@@ -113,13 +127,14 @@ export default function TransferStudioScreen({ navigation, route }) {
       <View style={styles.recipientCopy}>
         <Text numberOfLines={1} style={[styles.recipientName, { color: palette.text }]}>{item.name || 'Recipient'}</Text>
         <Text numberOfLines={1} style={[styles.recipientMeta, { color: palette.muted }]}>
-          {item.bank || 'ZannyPay'} · {item.accountNumber}
+          {destinationLabel} · {item.accountNumber}
         </Text>
       </View>
       {item.isFavorite ? <Ionicons name="star" size={15} color="#F2B84B" /> : null}
       <Ionicons name="chevron-forward" size={17} color={palette.muted} />
     </TouchableOpacity>
-  );
+    );
+  };
 
   if (screen === 'hub') {
     return (
@@ -162,7 +177,7 @@ export default function TransferStudioScreen({ navigation, route }) {
             </View>
           )}
           <Text style={[styles.sectionTitle, { color: palette.text, marginTop: 24 }]}>Recent recipients</Text>
-          {recentRecipients.length ? recentRecipients.map((item) => renderRecipient(item)) : (
+          {filteredRecentRecipients.length ? filteredRecentRecipients.map((item) => renderRecipient(item)) : (
             <Text style={[styles.emptyText, { color: palette.muted, marginTop: 8 }]}>Your recent transfer recipients will appear here.</Text>
           )}
         </ScrollView>
