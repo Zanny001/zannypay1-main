@@ -31,7 +31,7 @@ const QUICK_AMOUNTS = [500, 1000, 2000, 5000, 10000];
 export default function TransferScreen({ navigation, route }) {
   const { alert } = useAlert();
   const { theme } = useTheme();
-  const { balance, transferMoney, getPendingTransferAttempt, verifyPendingTransfer, transactions, resolveRecipient, beneficiaries, fetchBeneficiaries } = useWallet();
+  const { balance, isBalanceHidden, toggleBalanceHidden, transferMoney, getPendingTransferAttempt, verifyPendingTransfer, transactions, resolveRecipient, beneficiaries, fetchBeneficiaries } = useWallet();
 
   // 'bank' = external transfer, 'zanny' = internal ZannyPay-to-ZannyPay transfer
   const [tab, setTab] = useState('bank');
@@ -516,9 +516,17 @@ export default function TransferScreen({ navigation, route }) {
           </View>
         ) : null}
 
-        <Text style={[styles.balanceText, { color: theme.textMuted }]}>
-          Available: <Text style={{ color: theme.primary, fontWeight: '800' }}>{formatCurrency(balance)}</Text>
-        </Text>
+        <View style={styles.balanceRow}>
+          <Text style={[styles.balanceText, { color: theme.textMuted }]}>Available balance</Text>
+          <View style={styles.balanceValueRow}>
+            <Text style={[styles.balanceText, { color: theme.primary, fontWeight: '800' }]}>
+              {isBalanceHidden ? '₦ ••••••' : formatCurrency(balance)}
+            </Text>
+            <TouchableOpacity onPress={() => toggleBalanceHidden?.()} accessibilityLabel={isBalanceHidden ? 'Show balance' : 'Hide balance'}>
+              <Ionicons name={isBalanceHidden ? 'eye-off-outline' : 'eye-outline'} size={18} color={theme.textMuted} />
+            </TouchableOpacity>
+          </View>
+        </View>
 
         <Text style={[styles.label, { color: theme.text }]}>Account Number</Text>
         <TextInput
@@ -988,6 +996,8 @@ const styles = StyleSheet.create({
   pendingTransferButton: { minHeight: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginTop: 12, paddingHorizontal: 14 },
   pendingTransferButtonText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
   balanceText: { textAlign: 'center', fontSize: 14, marginBottom: 20, fontWeight: '600' },
+  balanceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 },
+  balanceValueRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   label: { fontSize: 13, fontWeight: '700', marginBottom: 10, marginTop: 20 },
   quickAmountRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
   quickAmountChip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, borderWidth: 1 },
