@@ -16,6 +16,7 @@ import {
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import GradientButton from '../components/GradientButton';
+import TransferAmountKeypad from '../components/TransferAmountKeypad';
 import SuccessModal from '../components/SuccessModal';
 import { colors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
@@ -605,15 +606,7 @@ export default function TransferScreen({ navigation, route }) {
         )}
 
         <Text style={[styles.label, { color: theme.text }]}>Amount</Text>
-        <TextInput
-          ref={amountInputRef}
-          style={[styles.input, { backgroundColor: theme.surface, borderColor: theme.border, color: theme.text }]}
-          placeholder="₦0.00"
-          placeholderTextColor={theme.textMuted}
-          keyboardType="numeric"
-          value={amount}
-          onChangeText={setAmount}
-        />
+        <TransferAmountKeypad amount={amount} onChange={setAmount} theme={theme} disabled={loading || showPinModal} />
         <View style={styles.quickAmountRow}>
           {QUICK_AMOUNTS.map((preset) => (
             <TouchableOpacity
