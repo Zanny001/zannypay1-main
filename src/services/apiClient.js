@@ -104,6 +104,7 @@ const SENSITIVE_KEY_PARTS = [
   'passcode',
   'cvv',
   'token',
+  'verificationurl',
   'secret',
   'authorization',
   'cookie',
