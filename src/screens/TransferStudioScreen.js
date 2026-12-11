@@ -13,6 +13,7 @@ const FILTERS = [
   { key: 'all', label: 'All' },
   { key: 'bank', label: 'Bank' },
   { key: 'zanny', label: 'ZannyPay' },
+  { key: 'favorites', label: 'Favourites' },
 ];
 
 function initials(name = '') {
@@ -41,6 +42,7 @@ export default function TransferStudioScreen({ navigation, route }) {
 
   const recentRecipients = useMemo(() => {
     const seen = new Set();
+    const favoriteAccounts = new Set((beneficiaries || []).filter((item) => item.isFavorite).map((item) => String(item.accountNumber || '')));
     return (transactions || [])
       .filter((txn) => txn.type === 'debit' && ['transfer', 'external_bank_transfer'].includes(String(txn.category || '').toLowerCase()) && txn.recipientAccount)
       .sort((a, b) => new Date(b.createdAt || b.date || 0) - new Date(a.createdAt || a.date || 0))
@@ -54,18 +56,19 @@ export default function TransferStudioScreen({ navigation, route }) {
           accountNumber: key,
           bank: txn.bank || (String(txn.category || '').toLowerCase() === 'external_bank_transfer' ? '' : 'ZannyPay'),
           transferType: String(txn.category || '').toLowerCase() === 'external_bank_transfer' ? 'bank' : 'zanny',
+          isFavorite: favoriteAccounts.has(key),
           lastPaidAt: txn.createdAt || txn.date,
         });
         return items;
       }, [])
       .slice(0, 6);
-  }, [transactions]);
+  }, [transactions, beneficiaries]);
 
   const filteredRecentRecipients = useMemo(() => {
     const text = query.trim().toLowerCase();
     return recentRecipients.filter((item) => {
       const isZanny = item.transferType === 'zanny' || String(item.bank || '').toLowerCase() === 'zannypay';
-      const matchesFilter = filter === 'all' || (filter === 'zanny' ? isZanny : !isZanny);
+      const matchesFilter = filter === 'all' || (filter === 'favorites' ? item.isFavorite : filter === 'zanny' ? isZanny : !isZanny);
       const matchesQuery = !text || [item.name, item.accountNumber, item.bank].some((value) => String(value || '').toLowerCase().includes(text));
       return matchesFilter && matchesQuery;
     });
@@ -80,7 +83,7 @@ export default function TransferStudioScreen({ navigation, route }) {
     const text = query.trim().toLowerCase();
     return normalized.filter((item) => {
       const isZanny = String(item.bank).toLowerCase() === 'zannypay';
-      const matchesFilter = filter === 'all' || (filter === 'zanny' ? isZanny : !isZanny);
+      const matchesFilter = filter === 'all' || (filter === 'favorites' ? Boolean(item.isFavorite) : filter === 'zanny' ? isZanny : !isZanny);
       const matchesQuery = !text || [item.name, item.accountNumber, item.bank].some((value) => String(value || '').toLowerCase().includes(text));
       return matchesFilter && matchesQuery;
     }).sort((a, b) => Number(Boolean(b.isFavorite)) - Number(Boolean(a.isFavorite)) || String(a.name).localeCompare(String(b.name)));
@@ -144,7 +147,9 @@ export default function TransferStudioScreen({ navigation, route }) {
             <Ionicons name="arrow-back" size={22} color={palette.text} />
           </TouchableOpacity>
           <Text style={[styles.headerTitle, { color: palette.text }]}>Recipients</Text>
-          <View style={styles.iconButton} />
+          <TouchableOpacity onPress={() => navigation.navigate('Beneficiaries')} style={styles.manageButton} accessibilityRole="button" accessibilityLabel="Manage saved recipients">
+            <Text style={[styles.manageButtonText, { color: palette.primary }]}>Manage</Text>
+          </TouchableOpacity>
         </View>
         <View style={[styles.searchBox, { backgroundColor: palette.surface, borderColor: palette.border }]}>
           <Ionicons name="search" size={18} color={palette.muted} />
@@ -177,7 +182,7 @@ export default function TransferStudioScreen({ navigation, route }) {
           )}
           <Text style={[styles.sectionTitle, { color: palette.text, marginTop: 24 }]}>Recent recipients</Text>
           {filteredRecentRecipients.length ? filteredRecentRecipients.map((item) => renderRecipient(item)) : (
-            <Text style={[styles.emptyText, { color: palette.muted, marginTop: 8 }]}>Your recent transfer recipients will appear here.</Text>
+            <Text style={[styles.emptyText, { color: palette.muted, marginTop: 8 }]}>{query || filter !== 'all' ? 'No matching recent recipients.' : 'Your recent transfer recipients will appear here.'}</Text>
           )}
         </ScrollView>
       </SafeAreaView>
@@ -201,7 +206,7 @@ export default function TransferStudioScreen({ navigation, route }) {
           <View style={styles.balanceTop}>
             <Text style={styles.balanceLabel}>Available balance</Text>
             <TouchableOpacity onPress={() => toggleBalanceHidden?.()} accessibilityLabel={isBalanceHidden ? 'Show balance' : 'Hide balance'}>
-              <Ionicons name={balanceVisible ? 'eye-outline' : 'eye-off-outline'} size={19} color="#B8D9F5" />
+              <Ionicons name={isBalanceHidden ? 'eye-off-outline' : 'eye-outline'} size={19} color="#B8D9F5" />
             </TouchableOpacity>
           </View>
           <Text style={styles.balanceValue}>{isBalanceHidden ? '₦ ••••••' : formatCurrency(balance)}</Text>
@@ -253,6 +258,8 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   header: { minHeight: 58, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   iconButton: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },
+  manageButton: { minWidth: 64, height: 42, alignItems: 'center', justifyContent: 'center' },
+  manageButtonText: { fontSize: 12, fontWeight: '800' },
   headerTitle: { fontSize: 18, fontWeight: '800', letterSpacing: 0.1 },
   homeContent: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 36 },
   balanceCard: { minHeight: 142, borderRadius: 22, padding: 20, marginBottom: 28, overflow: 'hidden' },
