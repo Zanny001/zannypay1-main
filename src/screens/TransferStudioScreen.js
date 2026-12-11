@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useCallback } from 'react';
+import React, { useMemo, useState, useCallback, useEffect } from 'react';
 import {
   SafeAreaView, View, Text, TextInput, TouchableOpacity, ScrollView,
   StyleSheet, StatusBar,
@@ -26,6 +26,15 @@ export default function TransferStudioScreen({ navigation, route }) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
   const [balanceVisible, setBalanceVisible] = useState(true);
+
+  useEffect(() => {
+    if (route?.params?.prefillAccount) {
+      navigation.navigate('TransferLegacy', {
+        ...route.params,
+        initialTab: route.params.prefillBank ? 'bank' : 'zanny',
+      });
+    }
+  }, [navigation, route?.params]);
 
   useFocusEffect(useCallback(() => {
     fetchBeneficiaries?.();
