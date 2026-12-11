@@ -49,6 +49,7 @@ export default function TransferScreen({ navigation, route }) {
   const [bankModalVisible, setBankModalVisible] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [showPinModal, setShowPinModal] = useState(false);
+  const [showReview, setShowReview] = useState(false);
   const [successInfo, setSuccessInfo] = useState(null); // { message, txn } while the success modal is shown
   const [loading, setLoading] = useState(false);
   const [transferStage, setTransferStage] = useState('preparing');
@@ -339,7 +340,7 @@ export default function TransferScreen({ navigation, route }) {
       alert('Insufficient Funds', 'You do not have enough balance for this transfer.');
       return;
     }
-    setShowPinModal(true);
+    setShowReview(true);
   };
 
   const handleConfirmTransfer = async () => {
@@ -756,6 +757,88 @@ export default function TransferScreen({ navigation, route }) {
         </SafeAreaView>
       </Modal>
 
+      {/* Full-screen transfer review — all displayed values reflect the wallet debit contract. */}
+      <Modal
+        visible={showReview}
+        animationType="slide"
+        presentationStyle="fullScreen"
+        onRequestClose={() => setShowReview(false)}
+      >
+        <SafeAreaView style={[styles.reviewContainer, { backgroundColor: theme.background }]}>
+          <View style={[styles.reviewHeader, { borderBottomColor: theme.border }]}>
+            <TouchableOpacity onPress={() => setShowReview(false)} style={styles.reviewBackButton} accessibilityLabel="Back to edit transfer">
+              <Ionicons name="arrow-back" size={22} color={theme.text} />
+            </TouchableOpacity>
+            <Text style={[styles.reviewHeaderTitle, { color: theme.text }]}>Review transfer</Text>
+            <View style={styles.reviewBackButton} />
+          </View>
+          <ScrollView contentContainerStyle={styles.reviewContent}>
+            <View style={[styles.reviewStatus, { backgroundColor: theme.primary + '18' }]}>
+              <Ionicons name="shield-checkmark" size={18} color={theme.primary} />
+              <Text style={[styles.reviewStatusText, { color: theme.primary }]}>Recipient details verified</Text>
+            </View>
+            <Text style={[styles.reviewEyebrow, { color: theme.textMuted }]}>YOU ARE SENDING TO</Text>
+            <View style={[styles.reviewRecipientCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+              <View style={[styles.reviewRecipientAvatar, { backgroundColor: theme.primary + '20' }]}>
+                <Text style={[styles.reviewRecipientInitial, { color: theme.primary }]}>
+                  {(resolvedRecipient?.name || 'Z').trim().charAt(0).toUpperCase()}
+                </Text>
+              </View>
+              <View style={styles.reviewRecipientCopy}>
+                <Text style={[styles.reviewRecipientName, { color: theme.text }]}>{resolvedRecipient?.name || 'Verified recipient'}</Text>
+                <Text style={[styles.reviewRecipientMeta, { color: theme.textMuted }]}>
+                  {tab === 'bank' ? (resolvedRecipient?.bankName || bank) : 'ZannyPay'}
+                </Text>
+                <Text style={[styles.reviewRecipientMeta, { color: theme.textMuted }]}>
+                  {maskReceiptIdentifier(account) || account}
+                </Text>
+              </View>
+              <Ionicons name="checkmark-circle" size={21} color={theme.primary} />
+            </View>
+
+            <Text style={[styles.reviewEyebrow, { color: theme.textMuted, marginTop: 28 }]}>PAYMENT SUMMARY</Text>
+            <View style={[styles.reviewAmountCard, { backgroundColor: '#06194A' }]}>
+              <Text style={styles.reviewAmountLabel}>Transfer amount</Text>
+              <Text style={styles.reviewAmountValue}>{formatCurrency(Number(amount || 0))}</Text>
+              <View style={styles.reviewLine} />
+              <View style={styles.reviewSummaryRow}>
+                <Text style={styles.reviewSummaryLabel}>Transfer fee</Text>
+                <Text style={styles.reviewSummaryValue}>{formatCurrency(0)}</Text>
+              </View>
+              <View style={[styles.reviewSummaryRow, styles.reviewTotalRow]}>
+                <Text style={styles.reviewTotalLabel}>Total debit</Text>
+                <Text style={styles.reviewTotalValue}>{formatCurrency(Number(amount || 0))}</Text>
+              </View>
+            </View>
+            <Text style={[styles.reviewFeeNote, { color: theme.textMuted }]}>
+              ZannyPay currently covers the provider payout fee. Your wallet is debited by the transfer amount shown above.
+            </Text>
+            {note?.trim() ? (
+              <View style={[styles.reviewNoteCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                <Text style={[styles.reviewEyebrow, { color: theme.textMuted }]}>TRANSFER NOTE</Text>
+                <Text style={[styles.reviewNoteText, { color: theme.text }]}>{note.trim()}</Text>
+              </View>
+            ) : null}
+            <View style={styles.reviewSafety}>
+              <Ionicons name="lock-closed-outline" size={16} color={theme.primary} />
+              <Text style={[styles.reviewSafetyText, { color: theme.textMuted }]}>
+                Check the recipient and amount carefully. You will authorise this transfer with your secure transaction PIN.
+              </Text>
+            </View>
+          </ScrollView>
+          <View style={[styles.reviewFooter, { backgroundColor: theme.background, borderTopColor: theme.border }]}>
+            <GradientButton
+              title="Continue to secure PIN"
+              onPress={() => { setShowReview(false); setShowPinModal(true); }}
+              style={{ marginTop: 0 }}
+            />
+            <TouchableOpacity onPress={() => setShowReview(false)} style={styles.reviewEditButton}>
+              <Text style={[styles.reviewEditText, { color: theme.textMuted }]}>Edit transfer details</Text>
+            </TouchableOpacity>
+          </View>
+        </SafeAreaView>
+      </Modal>
+
       {/* PIN Confirmation Modal */}
       <Modal visible={showPinModal} transparent animationType="fade">
         <View style={styles.modalOverlay}>
@@ -915,6 +998,38 @@ const styles = StyleSheet.create({
   modalBankText: { fontSize: 15, fontWeight: '500' },
   noBankText: { textAlign: 'center', marginTop: 40, fontSize: 15 },
 
+  reviewContainer: { flex: 1 },
+  reviewHeader: { minHeight: 58, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1 },
+  reviewBackButton: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },
+  reviewHeaderTitle: { fontSize: 17, fontWeight: '800' },
+  reviewContent: { paddingHorizontal: 22, paddingTop: 22, paddingBottom: 28 },
+  reviewStatus: { minHeight: 38, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 25 },
+  reviewStatusText: { fontSize: 12, fontWeight: '800' },
+  reviewEyebrow: { fontSize: 10, fontWeight: '800', letterSpacing: 1, marginBottom: 10 },
+  reviewRecipientCard: { borderWidth: 1, borderRadius: 17, padding: 15, flexDirection: 'row', alignItems: 'center' },
+  reviewRecipientAvatar: { width: 46, height: 46, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  reviewRecipientInitial: { fontSize: 17, fontWeight: '900' },
+  reviewRecipientCopy: { flex: 1, marginHorizontal: 12 },
+  reviewRecipientName: { fontSize: 15, fontWeight: '800', marginBottom: 4 },
+  reviewRecipientMeta: { fontSize: 11, marginTop: 3 },
+  reviewAmountCard: { borderRadius: 20, padding: 20 },
+  reviewAmountLabel: { color: '#B8D9F5', fontSize: 11, fontWeight: '700' },
+  reviewAmountValue: { color: '#FFFFFF', fontSize: 29, fontWeight: '900', marginTop: 8 },
+  reviewLine: { height: 1, backgroundColor: '#FFFFFF25', marginVertical: 18 },
+  reviewSummaryRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 },
+  reviewSummaryLabel: { color: '#B8D9F5', fontSize: 12 },
+  reviewSummaryValue: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
+  reviewTotalRow: { borderTopWidth: 1, borderTopColor: '#FFFFFF25', paddingTop: 15, marginTop: 17 },
+  reviewTotalLabel: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
+  reviewTotalValue: { color: '#FFFFFF', fontSize: 18, fontWeight: '900' },
+  reviewFeeNote: { fontSize: 11, lineHeight: 17, marginTop: 10 },
+  reviewNoteCard: { borderWidth: 1, borderRadius: 15, padding: 15, marginTop: 22 },
+  reviewNoteText: { fontSize: 13, lineHeight: 19, fontWeight: '600' },
+  reviewSafety: { flexDirection: 'row', alignItems: 'flex-start', gap: 9, marginTop: 24 },
+  reviewSafetyText: { flex: 1, fontSize: 11, lineHeight: 17 },
+  reviewFooter: { paddingHorizontal: 22, paddingTop: 15, paddingBottom: 22, borderTopWidth: 1 },
+  reviewEditButton: { alignItems: 'center', paddingVertical: 14 },
+  reviewEditText: { fontSize: 12, fontWeight: '800' },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'flex-end' },
   pinModalCard: { borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 30, paddingBottom: 50 },
   pinModalTitle: { fontSize: 22, fontWeight: '800', textAlign: 'center' },
