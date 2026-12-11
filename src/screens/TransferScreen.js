@@ -25,6 +25,7 @@ import { formatCurrency, formatDate } from '../utils/format';
 import { useAlert } from '../context/AlertContext';
 import { apiGet } from '../services/apiClient';
 import { maskReceiptIdentifier } from '../utils/receiptPrivacy';
+import { isRecoverableExternalBankTransfer } from '../utils/transferRecovery';
 
 const QUICK_AMOUNTS = [500, 1000, 2000, 5000, 10000];
 
@@ -115,24 +116,7 @@ export default function TransferScreen({ navigation, route }) {
   useEffect(() => {
     if (pendingTransfer) return;
     const pending = (transactions || []).find((txn) => {
-      const category = String(txn.category || '').toLowerCase();
-      const transactionStatus = String(txn.status || '').toLowerCase();
-      const providerStatus = String(txn.providerStatus || '').toLowerCase();
-      // A local pending reservation remains unresolved even when Paystack
-      // has not yet returned a provider status (providerStatus='initiating').
-      // Prefer surfacing recovery over allowing a second payout.
-      const unresolvedLocally = ['pending', 'processing'].includes(transactionStatus);
-      const unresolvedWithProvider = [
-        'initiating',
-        'pending',
-        'processing',
-        'otp',
-        'received',
-      ].includes(providerStatus);
-      return txn.type === 'debit' &&
-        category === 'external_bank_transfer' &&
-        (unresolvedLocally || unresolvedWithProvider) &&
-        (txn.reference || txn.idempotencyKey);
+      return isRecoverableExternalBankTransfer(txn);
     });
     if (pending) {
       setPendingTransfer({
