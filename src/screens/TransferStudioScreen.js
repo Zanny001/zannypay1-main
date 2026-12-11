@@ -21,11 +21,10 @@ function initials(name = '') {
 
 export default function TransferStudioScreen({ navigation, route }) {
   const { theme, scheme } = useTheme();
-  const { balance, transactions, beneficiaries, fetchBeneficiaries } = useWallet();
+  const { balance, transactions, beneficiaries, fetchBeneficiaries, isBalanceHidden, toggleBalanceHidden } = useWallet();
   const [screen, setScreen] = useState('home');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
-  const [balanceVisible, setBalanceVisible] = useState(true);
 
   useEffect(() => {
     if (route?.params?.prefillAccount) {
@@ -201,11 +200,11 @@ export default function TransferStudioScreen({ navigation, route }) {
         <View style={[styles.balanceCard, { backgroundColor: '#06194A' }]}>
           <View style={styles.balanceTop}>
             <Text style={styles.balanceLabel}>Available balance</Text>
-            <TouchableOpacity onPress={() => setBalanceVisible((value) => !value)} accessibilityLabel={balanceVisible ? 'Hide balance' : 'Show balance'}>
+            <TouchableOpacity onPress={() => toggleBalanceHidden?.()} accessibilityLabel={isBalanceHidden ? 'Show balance' : 'Hide balance'}>
               <Ionicons name={balanceVisible ? 'eye-outline' : 'eye-off-outline'} size={19} color="#B8D9F5" />
             </TouchableOpacity>
           </View>
-          <Text style={styles.balanceValue}>{balanceVisible ? formatCurrency(balance) : '₦ ••••••'}</Text>
+          <Text style={styles.balanceValue}>{isBalanceHidden ? '₦ ••••••' : formatCurrency(balance)}</Text>
           <View style={styles.balanceAccent} />
           <Text style={styles.balanceFoot}>Your money, moving with confidence.</Text>
         </View>
