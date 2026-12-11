@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import ViewShot from 'react-native-view-shot';
+import QRCode from 'react-native-qrcode-svg';
 import * as Sharing from 'expo-sharing';
 import * as Print from 'expo-print';
 import { Asset } from 'expo-asset';
@@ -27,6 +28,7 @@ import { canRefreshVtpassTransaction } from '../utils/vtpassStatusRefresh';
 import { useTheme } from '../context/ThemeContext';
 import { getBankIdentity, isTrustedBankLogoUrl, resolveNigerianBankLogo } from '../utils/bankBranding';
 import { isInternalZannyTransfer, getInternalTransferRecipientName, getInternalTransferRecipientIdentifier } from '../utils/internalTransferReceipt';
+import { apiPost } from '../services/apiClient';
 
 const BRAND_LOGO = require('../../assets/icon.png');
 const ReceiptCapture = Platform.OS === 'web' ? View : ViewShot;
@@ -99,6 +101,8 @@ export default function TransactionDetailScreen({ route, navigation }) {
   const txn = route?.params?.txn && typeof route.params.txn === 'object' ? route.params.txn : null;
   const [displayTxn, setDisplayTxn] = useState(txn || {});
   const receiptRef = useRef(null);
+  const qrRef = useRef(null);
+  const [receiptVerification, setReceiptVerification] = useState(null);
   const [sharing, setSharing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [statusLoading, setStatusLoading] = useState(false);
@@ -111,6 +115,20 @@ export default function TransactionDetailScreen({ route, navigation }) {
   useEffect(() => {
     setDisplayTxn(txn || {});
   }, [txn]);
+
+  useEffect(() => {
+    let active = true;
+    setReceiptVerification(null);
+    if (!displayTxn?.id) return () => { active = false; };
+    apiPost('/wallet/receipt-verifications', { transactionId: displayTxn.id })
+      .then((result) => {
+        if (active && result?.verificationUrl) setReceiptVerification(result);
+      })
+      .catch(() => {
+        if (active) setReceiptVerification(null);
+      });
+    return () => { active = false; };
+  }, [displayTxn?.id]);
 
   // Prisma Decimal fields serialize as strings over JSON — always coerce with Number().
   const amount = Number(displayTxn.amount ?? 0);
@@ -236,7 +254,7 @@ export default function TransactionDetailScreen({ route, navigation }) {
     }
   };
 
-  const buildReceiptHtml = ({ pdfBankLogoUri = bankLogoUri, brandLogoDataUri = null, bankLogoDataUri = null } = {}) => {
+  const buildReceiptHtml = ({ pdfBankLogoUri = bankLogoUri, brandLogoDataUri = null, bankLogoDataUri = null, qrDataUri = null } = {}) => {
     const receiptPalette = scheme === 'light'
       ? { page: '#F4F8FC', card: '#FFFFFF', text: '#10243A', muted: '#71869B', border: '#DCE7F1', accent: '#087FA8', soft: '#EAF2FA' }
       : { page: '#061426', card: '#0B1D33', text: '#F4F9FF', muted: '#9AAEC4', border: '#1B3B57', accent: '#20C9F3', soft: '#102943' };
@@ -265,6 +283,10 @@ export default function TransactionDetailScreen({ route, navigation }) {
           .bank-mark { width:26px; height:26px; border-radius:7px; display:inline-flex; align-items:center; justify-content:center; background:${receiptPalette.soft}; color:${receiptPalette.accent}; font-size:10px; font-weight:800; }
           .brand-mark { width:38px; height:38px; border-radius:10px; display:inline-flex; align-items:center; justify-content:center; background:#06194A; color:#22B8E6; font-size:20px; font-weight:900; margin-right:10px; }
           .footer-text { text-align: center; color: ${receiptPalette.muted}; font-size: 11px; margin-top: 24px; }
+          .qr-section { text-align: center; margin-top: 18px; padding-top: 16px; border-top: 1px dashed ${receiptPalette.border}; }
+          .qr-image { width: 112px; height: 112px; background: #fff; padding: 6px; border-radius: 8px; }
+          .qr-label { color: ${receiptPalette.accent}; font-size: 9px; font-weight: 800; letter-spacing: 1.2px; margin-top: 8px; }
+          .qr-hint { color: ${receiptPalette.muted}; font-size: 9px; margin-top: 4px; }
         </style>
       </head>
       <body>
@@ -288,6 +310,7 @@ export default function TransactionDetailScreen({ route, navigation }) {
           <div class="row"><span class="label">Payer</span><span class="value">${escapeHtml(user?.name || '')}${payerAccount ? ` · ZannyPay ${escapeHtml(payerAccount)}` : ''}</span></div>
           <div class="dashed"></div>
           <div class="footer-text">Enjoy seamless, secure transfers with ZannyPay.</div>
+          ${qrDataUri ? `<div class="qr-section"><img class="qr-image" src="${escapeHtml(qrDataUri)}" alt="Secure receipt verification QR code"/><div class="qr-label">SECURE RECEIPT VERIFICATION</div><div class="qr-hint">Scan to check the latest transaction status</div></div>` : ''}
         </div>
       </body>
     </html>
@@ -329,8 +352,18 @@ export default function TransactionDetailScreen({ route, navigation }) {
         fetchImageAsDataUri(brandAsset.localUri || brandAsset.uri),
         fetchImageAsDataUri(pdfBankLogoUri),
       ]);
+      let qrDataUri = null;
+      if (receiptVerification?.verificationUrl && qrRef.current?.toDataURL) {
+        try {
+          qrDataUri = await new Promise((resolve) => {
+            qrRef.current.toDataURL((data) => resolve(data ? `data:image/png;base64,${data}` : null));
+          });
+        } catch {
+          qrDataUri = null;
+        }
+      }
       const { uri } = await Print.printToFileAsync({
-        html: buildReceiptHtml({ pdfBankLogoUri, brandLogoDataUri, bankLogoDataUri }),
+        html: buildReceiptHtml({ pdfBankLogoUri, brandLogoDataUri, bankLogoDataUri, qrDataUri }),
         base64: false,
       });
       const isAvailable = await Sharing.isAvailableAsync();
@@ -556,6 +589,15 @@ export default function TransactionDetailScreen({ route, navigation }) {
             </View>
 
             <Text style={[styles.receiptFooterText, { color: theme.textMuted }]}>Enjoy seamless, secure transfers with ZannyPay.</Text>
+            {receiptVerification?.verificationUrl ? (
+              <View style={styles.receiptQrSection}>
+                <View style={styles.receiptQrFrame}>
+                  <QRCode value={receiptVerification.verificationUrl} size={112} color="#06194A" backgroundColor="#FFFFFF" getRef={(ref) => { qrRef.current = ref; }} />
+                </View>
+                <Text style={[styles.receiptQrLabel, { color: theme.primary }]}>SECURE RECEIPT VERIFICATION</Text>
+                <Text style={[styles.receiptQrHint, { color: theme.textMuted }]}>Scan to check the latest transaction status</Text>
+              </View>
+            ) : null}
           </ReceiptCapture>
 
           {renderSerratedEdge(true, theme.background)}
@@ -634,6 +676,10 @@ const styles = StyleSheet.create({
   subDetail: { color: '#A9C1E3', fontSize: 11, marginTop: 4 },
 
   receiptFooterText: { color: '#A9C1E3', fontSize: 11, textAlign: 'center', marginTop: 24 },
+  receiptQrSection: { alignItems: 'center', marginTop: 18, paddingTop: 16, borderTopWidth: 1, borderStyle: 'dashed', borderColor: '#1B3B57' },
+  receiptQrFrame: { backgroundColor: '#FFFFFF', padding: 6, borderRadius: 9 },
+  receiptQrLabel: { fontSize: 9, fontWeight: '900', letterSpacing: 1.1, marginTop: 9 },
+  receiptQrHint: { fontSize: 9, marginTop: 4, textAlign: 'center' },
 
   statusRefreshButton: { minHeight: 46, marginTop: 20, borderWidth: 1, borderColor: '#28516F', borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   statusRefreshText: { color: '#35D6F5', fontSize: 13, fontWeight: '700' },
