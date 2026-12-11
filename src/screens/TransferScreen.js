@@ -252,6 +252,11 @@ export default function TransferScreen({ navigation, route }) {
 
   useEffect(() => {
     const params = route?.params;
+    if (params?.initialTab === 'bank' || params?.initialTab === 'zanny') {
+      setTab(params.initialTab);
+      setBank(params.initialTab === 'zanny' ? 'ZannyPay' : '');
+      setBankCode('');
+    }
     if (params?.prefillAccount) {
       setAccount(params.prefillAccount);
       if (params.prefillBank) {
