@@ -7,7 +7,7 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { useTheme } from '../context/ThemeContext';
 import { useWallet } from '../context/WalletContext';
-import { formatCurrency, formatDate } from '../utils/format';
+import { formatCurrency } from '../utils/format';
 
 const FILTERS = [
   { key: 'all', label: 'All' },
@@ -16,7 +16,7 @@ const FILTERS = [
 ];
 
 function initials(name = '') {
-  return String(name).trim().split(/\\s+/).slice(0, 2).map((part) => part[0] || '').join('').toUpperCase() || 'Z';
+  return String(name).trim().split(/\s+/).slice(0, 2).map((part) => part[0] || '').join('').toUpperCase() || 'Z';
 }
 
 export default function TransferStudioScreen({ navigation, route }) {
@@ -51,7 +51,7 @@ export default function TransferStudioScreen({ navigation, route }) {
         seen.add(key);
         items.push({
           id: txn.id || key,
-          name: String(txn.recipientName || txn.title || 'Recipient').replace(/^(?:Bank )?transfer to\\s*/i, ''),
+          name: String(txn.recipientName || txn.title || 'Recipient').replace(/^(?:Bank )?transfer to\s*/i, ''),
           accountNumber: key,
           bank: txn.bank || (String(txn.category || '').toLowerCase() === 'external_bank_transfer' ? '' : 'ZannyPay'),
           lastPaidAt: txn.createdAt || txn.date,
