@@ -262,7 +262,7 @@ export default function TransferScreen({ navigation, route }) {
       if (params.prefillBank) {
         setBank(params.prefillBank);
         setTab('bank');
-      } else {
+      } else if (!params.initialTab) {
         setTab('zanny');
       }
     }
