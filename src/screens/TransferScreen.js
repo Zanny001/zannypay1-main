@@ -877,39 +877,74 @@ export default function TransferScreen({ navigation, route }) {
             />
 
             <GradientButton title="Confirm & Send" onPress={handleConfirmTransfer} loading={loading} style={{ marginTop: 25 }} />
-            {loading ? (
-              <View style={[styles.zannyPulseCard, { backgroundColor: theme.background, borderColor: '#22B8E6' }]}>
-                <Animated.View style={[styles.zannyPulseOrb, { transform: [{ scale: pulseAnim }] }]}>
-                  <Ionicons name="flash" size={22} color="#FFFFFF" />
-                </Animated.View>
-                <View style={styles.zannyPulseCopy}>
-                  <Text style={[styles.zannyPulseTitle, { color: theme.text }]} accessibilityLiveRegion="polite">
-                    {transferStage === 'sending'
-                      ? 'Sending transfer securely'
-                      : transferStage === 'checking'
-                        ? 'Checking bank confirmation'
-                        : transferStage === 'refreshing'
-                          ? 'Updating your wallet'
-                          : 'Securing your transfer'}
-                  </Text>
-                  <Text style={[styles.zannyPulseSubtitle, { color: theme.textMuted }]}>
-                    {transferStage === 'sending'
-                      ? 'Your payment instruction is being submitted'
-                      : transferStage === 'checking'
-                        ? 'Waiting for the provider response'
-                        : transferStage === 'refreshing'
-                          ? 'Refreshing your transaction and balance'
-                          : 'Protecting this request against duplicate payments'}
-                  </Text>
-                </View>
-                <ActivityIndicator size="small" color="#22B8E6" />
-              </View>
-            ) : null}
+
             <TouchableOpacity style={styles.cancelBtn} disabled={loading} onPress={() => { setShowPinModal(false); setPin(''); }}>
               <Text style={[styles.cancelBtnText, { color: theme.textMuted }]}>Cancel</Text>
             </TouchableOpacity>
           </View>
         </View>
+      </Modal>
+
+      <Modal visible={loading} animationType="fade" presentationStyle="fullScreen" onRequestClose={() => {}}>
+        <SafeAreaView style={styles.pulseScreen}>
+          <View style={styles.pulseBrand}>
+            <View style={styles.pulseLogo}><Text style={styles.pulseLogoText}>Z</Text></View>
+            <Text style={styles.pulseBrandName}>ZannyPay</Text>
+            <Text style={styles.pulseBrandTag}>SIGNATURE TRANSFER</Text>
+          </View>
+          <View style={styles.pulseCenter}>
+            <Animated.View style={[styles.pulseHalo, { transform: [{ scale: pulseAnim }] }]}>
+              <View style={styles.pulseCore}>
+                <Ionicons name="flash" size={30} color="#FFFFFF" />
+              </View>
+            </Animated.View>
+            <Text style={styles.pulseHeadline} accessibilityLiveRegion="polite">
+              {transferStage === 'sending'
+                ? 'Sending securely'
+                : transferStage === 'checking'
+                  ? 'Confirming your transfer'
+                  : transferStage === 'refreshing'
+                    ? 'Finalising your wallet'
+                    : 'Securing your transfer'}
+            </Text>
+            <Text style={styles.pulseDescription}>
+              {transferStage === 'sending'
+                ? 'Your payment instruction is being submitted securely.'
+                : transferStage === 'checking'
+                  ? 'We are waiting for the provider to confirm the transfer.'
+                  : transferStage === 'refreshing'
+                    ? 'The confirmed transaction and available balance are being refreshed.'
+                    : 'Your request is protected against duplicate payments.'}
+            </Text>
+            <View style={styles.pulseSteps}>
+              {[
+                { key: 'sending', label: 'Submitting transfer', rank: 1 },
+                { key: 'checking', label: 'Provider confirmation', rank: 2 },
+                { key: 'refreshing', label: 'Wallet finalisation', rank: 3 },
+              ].map((step) => {
+                const currentRank = transferStage === 'sending' ? 1 : transferStage === 'checking' ? 2 : transferStage === 'refreshing' ? 3 : 0;
+                const complete = currentRank > step.rank;
+                const active = currentRank === step.rank;
+                return (
+                  <View key={step.key} style={styles.pulseStep}>
+                    <View style={[styles.pulseStepIcon, complete && styles.pulseStepComplete, active && styles.pulseStepActive]}>
+                      {complete
+                        ? <Ionicons name="checkmark" size={14} color="#06194A" />
+                        : active
+                          ? <ActivityIndicator size="small" color="#06194A" />
+                          : <View style={styles.pulseStepDot} />}
+                    </View>
+                    <Text style={[styles.pulseStepLabel, (complete || active) && styles.pulseStepLabelActive]}>{step.label}</Text>
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+          <View style={styles.pulseFooter}>
+            <Ionicons name="shield-checkmark-outline" size={17} color="#22B8E6" />
+            <Text style={styles.pulseFooterText}>Please keep this screen open. Do not submit this transfer again.</Text>
+          </View>
+        </SafeAreaView>
       </Modal>
 
       <SuccessModal
@@ -1039,6 +1074,27 @@ const styles = StyleSheet.create({
   pinModalCard: { borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 30, paddingBottom: 50 },
   pinModalTitle: { fontSize: 22, fontWeight: '800', textAlign: 'center' },
   pinModalSubtitle: { fontSize: 15, textAlign: 'center', marginTop: 10, marginBottom: 25 },
+  pulseScreen: { flex: 1, backgroundColor: '#06194A', paddingHorizontal: 28, paddingTop: 30, paddingBottom: 28, justifyContent: 'space-between' },
+  pulseBrand: { alignItems: 'center' },
+  pulseLogo: { width: 42, height: 42, borderRadius: 14, backgroundColor: '#22B8E6', alignItems: 'center', justifyContent: 'center' },
+  pulseLogoText: { color: '#06194A', fontSize: 23, fontWeight: '900' },
+  pulseBrandName: { color: '#FFFFFF', fontSize: 17, fontWeight: '900', marginTop: 10, letterSpacing: 0.3 },
+  pulseBrandTag: { color: '#8FB8D8', fontSize: 9, fontWeight: '800', letterSpacing: 2, marginTop: 4 },
+  pulseCenter: { alignItems: 'center', justifyContent: 'center', flex: 1 },
+  pulseHalo: { width: 116, height: 116, borderRadius: 58, borderWidth: 2, borderColor: '#22B8E680', alignItems: 'center', justifyContent: 'center', marginBottom: 34 },
+  pulseCore: { width: 76, height: 76, borderRadius: 38, backgroundColor: '#22B8E6', alignItems: 'center', justifyContent: 'center' },
+  pulseHeadline: { color: '#FFFFFF', fontSize: 23, fontWeight: '900', textAlign: 'center' },
+  pulseDescription: { color: '#B8D9F5', fontSize: 13, lineHeight: 20, textAlign: 'center', marginTop: 10, maxWidth: 300 },
+  pulseSteps: { width: '100%', maxWidth: 320, marginTop: 34, gap: 14 },
+  pulseStep: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  pulseStepIcon: { width: 25, height: 25, borderRadius: 13, borderWidth: 1, borderColor: '#55728F', alignItems: 'center', justifyContent: 'center' },
+  pulseStepComplete: { backgroundColor: '#22B8E6', borderColor: '#22B8E6' },
+  pulseStepActive: { backgroundColor: '#22B8E6', borderColor: '#22B8E6' },
+  pulseStepDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#8FB8D8' },
+  pulseStepLabel: { color: '#8FB8D8', fontSize: 12, fontWeight: '600' },
+  pulseStepLabelActive: { color: '#FFFFFF', fontWeight: '800' },
+  pulseFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9 },
+  pulseFooterText: { color: '#B8D9F5', fontSize: 11, lineHeight: 17, flex: 1, textAlign: 'center' },
   zannyPulseCard: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 18, padding: 14, marginTop: 18, gap: 12 },
   zannyPulseOrb: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#06194A', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#22B8E6' },
   zannyPulseCopy: { flex: 1 },
