@@ -511,7 +511,7 @@ export default function TransferScreen({ navigation, route }) {
         ) : null}
 
         <Text style={[styles.balanceText, { color: theme.textMuted }]}>
-          Available: <Text style={{ color: theme.success, fontWeight: '800' }}>{formatCurrency(balance)}</Text>
+          Available: <Text style={{ color: theme.primary, fontWeight: '800' }}>{formatCurrency(balance)}</Text>
         </Text>
 
         <Text style={[styles.label, { color: theme.text }]}>Account Number</Text>
@@ -550,10 +550,10 @@ export default function TransferScreen({ navigation, route }) {
           </View>
         )}
         {!resolving && resolvedRecipient?.verified === true && tab === 'bank' && (
-          <View style={[styles.verifiedRecipientCard, { backgroundColor: theme.surface, borderColor: theme.success }]}>
+          <View style={[styles.verifiedRecipientCard, { backgroundColor: theme.surface, borderColor: theme.primary }]}>
             <View style={styles.verifiedRecipientHeader}>
-              <Ionicons name="shield-checkmark" size={19} color={theme.success} />
-              <Text style={[styles.verifiedRecipientEyebrow, { color: theme.success }]}>ACCOUNT NAME VERIFIED</Text>
+              <Ionicons name="shield-checkmark" size={19} color={theme.primary} />
+              <Text style={[styles.verifiedRecipientEyebrow, { color: theme.primary }]}>ACCOUNT NAME VERIFIED</Text>
             </View>
             <Text style={[styles.verifiedRecipientName, { color: theme.text }]}>{resolvedRecipient.name}</Text>
             <Text style={[styles.verifiedRecipientMeta, { color: theme.textMuted }]}>
@@ -566,10 +566,10 @@ export default function TransferScreen({ navigation, route }) {
         )}
 
         {!resolving && tab === 'zanny' && resolvedRecipient && (
-          <View style={[styles.verifiedRecipientCard, { backgroundColor: theme.surface, borderColor: theme.success }]}>
+          <View style={[styles.verifiedRecipientCard, { backgroundColor: theme.surface, borderColor: theme.primary }]}>
             <View style={styles.verifiedRecipientHeader}>
-              <Ionicons name="shield-checkmark" size={19} color={theme.success} />
-              <Text style={[styles.verifiedRecipientEyebrow, { color: theme.success }]}>ZANNYPAY RECIPIENT VERIFIED</Text>
+              <Ionicons name="shield-checkmark" size={19} color={theme.primary} />
+              <Text style={[styles.verifiedRecipientEyebrow, { color: theme.primary }]}>ZANNYPAY RECIPIENT VERIFIED</Text>
             </View>
             <Text style={[styles.verifiedRecipientName, { color: theme.text }]}>{resolvedRecipient.name || 'ZannyPay recipient'}</Text>
             <Text style={[styles.verifiedRecipientMeta, { color: theme.textMuted }]}>
@@ -762,7 +762,7 @@ export default function TransferScreen({ navigation, route }) {
           <View style={[styles.pinModalCard, { backgroundColor: theme.surfaceAlt }]}>
             <Text style={[styles.pinModalTitle, { color: theme.text }]}>Confirm Transfer</Text>
             <Text style={[styles.pinModalSubtitle, { color: theme.textMuted }]}>
-              You are sending <Text style={{ fontWeight: '800', color: theme.success }}>{formatCurrency(amount)}</Text> to {account}
+              You are sending <Text style={{ fontWeight: '800', color: theme.primary }}>{formatCurrency(amount)}</Text> to {account}
             </Text>
 
             <TextInput
